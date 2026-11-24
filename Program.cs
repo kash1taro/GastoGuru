@@ -1,8 +1,18 @@
+using GastoGuru.Data;
+using Microsoft.EntityFrameworkCore;
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddRazorPages();
 
+void ConfigureDatabase(DbContextOptionsBuilder options)
+{
+    string? connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+    options.UseSqlServer(connectionString);
+}
+
+builder.Services.AddDbContext<AppDbContext>(ConfigureDatabase);
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
