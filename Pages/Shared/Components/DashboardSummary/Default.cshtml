@@ -1,0 +1,35 @@
+﻿@model GastoGuru.Models.DashboardData
+@{
+    bool isOver = Model.HasAllowance && Model.RemainingBudget < 0;
+    string leftClass = isOver ? "stat-card over" : "stat-card";
+    string greeting = "Hello!";
+    if (!string.IsNullOrEmpty(Model.DisplayName))
+    {
+        greeting = "Hello! " + Model.DisplayName;
+    }
+}
+
+<div class="page-head">
+    <div>
+        <p class="greeting">@greeting</p>
+        <h1 class="page-title">My Expenses</h1>
+        <p class="page-sub">Log what you spend and see where your allowance goes.</p>
+    </div>
+    <div class="stat-row">
+        <div class="stat-card">
+            <span class="stat-label">Spent this month</span>
+            <span class="stat-value">PHP @Model.MonthTotal.ToString("N2")</span>
+        </div>
+        <div class="@leftClass">
+            <span class="stat-label">Allowance left</span>
+            @if (Model.HasAllowance)
+            {
+                <span class="stat-value">PHP @Model.RemainingBudget.ToString("N2")</span>
+            }
+            else
+            {
+                <a class="stat-link" asp-page="/Profile">Set your allowance</a>
+            }
+        </div>
+    </div>
+</div>
