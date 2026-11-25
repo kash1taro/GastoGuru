@@ -18,6 +18,8 @@ builder.Services.AddDbContext<AppDbContext>(ConfigureDatabase);
 builder.Services.AddDefaultIdentity<IdentityUser>()
     .AddEntityFrameworkStores<AppDbContext>();
 
+builder.Services.AddSingleton<KeywordCategorizer>();
+
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
@@ -34,6 +36,10 @@ app.UseRouting();
 
 app.UseAuthentication();
 app.UseAuthorization();
+
+app.MapStaticAssets();
+app.MapRazorPages()
+   .WithStaticAssets();
 
 app.MapStaticAssets();
 app.MapRazorPages()
