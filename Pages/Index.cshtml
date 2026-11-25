@@ -90,6 +90,7 @@
                         </div>
                         <div class="expense-side">
                             <span class="amount">PHP @item.Amount.ToString("N2")</span>
+                            <a asp-page="/Edit" asp-route-id="@item.Id" class="btn-edit">Edit</a>
                             <form method="post" asp-page-handler="Delete" asp-route-id="@item.Id">
                                 <button type="submit" class="btn-delete">Delete</button>
                             </form>
