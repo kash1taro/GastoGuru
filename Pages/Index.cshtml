@@ -18,16 +18,7 @@
         </div>
     }
 
-    <div class="page-head">
-        <div>
-            <h1 class="page-title">My Expenses</h1>
-            <p class="page-sub">Log what you spend and see where your allowance goes.</p>
-        </div>
-        <div class="stat-card">
-            <span class="stat-label">Total spent</span>
-            <span class="stat-value">PHP @Model.TotalSpent.ToString("N2")</span>
-        </div>
-    </div>
+    @await Component.InvokeAsync("DashboardSummary")
 
     <div class="app-card mb-4">
         <h2 class="card-title-sm">Add an expense</h2>

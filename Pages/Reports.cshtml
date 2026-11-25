@@ -1,0 +1,93 @@
+﻿@page
+@model GastoGuru.Pages.ReportsModel
+@{
+    ViewData["Title"] = "Reports";
+}
+
+<div class="dash-head">
+    <h1 class="page-title">Reports</h1>
+    <p class="page-sub">See where your money goes over time.</p>
+</div>
+
+<div class="app-card mb-4">
+    <h2 class="card-title-sm">Monthly expenses (last 6 months)</h2>
+    <div class="chart-box"><canvas id="monthChart"></canvas></div>
+</div>
+
+<div class="app-card mb-4">
+    <div class="report-head">
+        <h2 class="card-title-sm mb-0">Spending by category</h2>
+        <form method="get" class="filter-row">
+            <select name="month" class="form-select">
+                @foreach (var opt in Model.MonthOptions)
+                {
+                    <option value="@opt.Value" selected="@(opt.Value == Model.SelectedMonth)">@opt.Text</option>
+                }
+            </select>
+            <button type="submit" class="btn btn-primary">Show</button>
+        </form>
+    </div>
+
+    @if (Model.CategoryLabels.Count == 0)
+    {
+        <div class="empty-state">No expenses in @Model.SelectedMonthText.</div>
+    }
+    else
+    {
+        <div class="chart-box"><canvas id="categoryChart"></canvas></div>
+    }
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script>
+        var monthLabels = @Json.Serialize(Model.MonthLabels);
+        var monthTotals = @Json.Serialize(Model.MonthTotals);
+        var categoryLabels = @Json.Serialize(Model.CategoryLabels);
+        var categoryTotals = @Json.Serialize(Model.CategoryTotals);
+
+        var colorMap = {
+            "Food": "#f5a742",
+            "Transport": "#4f86e0",
+            "School Supplies": "#8a63d2",
+            "Load/Internet": "#2bb3d4",
+            "Entertainment": "#e0568f",
+            "Bills": "#e3c13a",
+            "Others": "#9aa8ae"
+        };
+
+        new Chart(document.getElementById("monthChart"), {
+            type: "bar",
+            data: {
+                labels: monthLabels,
+                datasets: [{ label: "Spent (PHP)", data: monthTotals, backgroundColor: "#8cc63f", borderRadius: 6 }]
+            },
+            options: {
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: { y: { beginAtZero: true } }
+            }
+        });
+
+        var categoryCanvas = document.getElementById("categoryChart");
+        if (categoryCanvas) {
+            var pieColors = [];
+            for (var i = 0; i < categoryLabels.length; i++) {
+                var c = colorMap[categoryLabels[i]];
+                pieColors.push(c ? c : "#9aa8ae");
+            }
+
+            new Chart(categoryCanvas, {
+                type: "doughnut",
+                data: {
+                    labels: categoryLabels,
+                    datasets: [{ data: categoryTotals, backgroundColor: pieColors, borderWidth: 2, borderColor: "#ffffff" }]
+                },
+                options: {
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: "right" } }
+                }
+            });
+        }
+    </script>
+}
