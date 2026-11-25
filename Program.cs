@@ -20,7 +20,11 @@ builder.Services.AddDefaultIdentity<IdentityUser>()
 
 builder.Services.AddSingleton<KeywordCategorizer>();
 
-builder.Services.AddScoped<ICategorizationService, OpenAiCategorizationService>();
+var openAiKey = builder.Configuration["OpenAI:ApiKey"];
+if (string.IsNullOrWhiteSpace(openAiKey))
+    builder.Services.AddScoped<ICategorizationService, KeywordOnlyCategorizationService>();
+else
+    builder.Services.AddScoped<ICategorizationService, OpenAiCategorizationService>();
 
 var app = builder.Build();
 
