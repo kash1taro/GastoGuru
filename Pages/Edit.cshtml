@@ -1,0 +1,55 @@
+﻿@page
+@model GastoGuru.Pages.EditModel
+@{
+    ViewData["Title"] = "Edit expense";
+}
+
+<div class="auth-wrap">
+    <div class="app-card auth-card">
+        <h1 class="auth-title">Edit expense</h1>
+        <p class="auth-sub">Change the details and save.</p>
+
+        <form method="post">
+            <input type="hidden" asp-for="Id" />
+
+            <div class="mb-3">
+                <label asp-for="Amount" class="form-label"></label>
+                <input asp-for="Amount" class="form-control" />
+                <span asp-validation-for="Amount" class="text-danger small"></span>
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="Note" class="form-label"></label>
+                <input asp-for="Note" class="form-control" />
+                <span asp-validation-for="Note" class="text-danger small"></span>
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="Category" class="form-label"></label>
+                <select asp-for="Category" class="form-select">
+                    <option value="Food">Food</option>
+                    <option value="Transport">Transport</option>
+                    <option value="School Supplies">School Supplies</option>
+                    <option value="Load/Internet">Load/Internet</option>
+                    <option value="Entertainment">Entertainment</option>
+                    <option value="Bills">Bills</option>
+                    <option value="Others">Others</option>
+                </select>
+            </div>
+
+            <div class="mb-4">
+                <label asp-for="SpentOn" class="form-label"></label>
+                <input asp-for="SpentOn" type="date" class="form-control" />
+            </div>
+
+            <div class="d-grid gap-2">
+                <button type="submit" class="btn btn-primary">Save changes</button>
+                <a asp-page="/Index" class="btn btn-soft">Cancel</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

@@ -472,3 +472,16 @@ a {
         color: #6b5200;
         font-weight: 600;
     }
+/* ---------- Edit link ---------- */
+.btn-edit {
+    color: var(--primary-dark);
+    font-size: 0.85rem;
+    font-weight: 600;
+    padding: 0.3rem 0.6rem;
+    border-radius: 8px;
+    text-decoration: none;
+}
+
+    .btn-edit:hover {
+        background: var(--primary-soft);
+    }
