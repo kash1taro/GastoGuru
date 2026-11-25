@@ -20,6 +20,8 @@ builder.Services.AddDefaultIdentity<IdentityUser>()
 
 builder.Services.AddSingleton<KeywordCategorizer>();
 
+builder.Services.AddScoped<ICategorizationService, OpenAiCategorizationService>();
+
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
