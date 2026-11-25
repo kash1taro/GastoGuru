@@ -1,10 +1,138 @@
 ﻿@page
 @model IndexModel
 @{
-    ViewData["Title"] = "Home page";
+    ViewData["Title"] = "Home";
 }
 
-<div class="text-center">
-    <h1 class="display-4">Welcome</h1>
-    <p>Learn about <a href="https://learn.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
-</div>
+@if (User.Identity?.IsAuthenticated == true)
+{
+    string currentName = User.Identity.Name ?? string.Empty;
+    bool isGuest = !currentName.Contains("@");
+
+    if (isGuest)
+    {
+        <div class="notice">
+            You are using GastoGuru as a guest. Your data is saved only on this device and browser, and it is not backed up.
+            If you log out or clear your browser data, you will not be able to get it back.
+            <a asp-area="Identity" asp-page="/Account/Register">Create an account</a> to keep your future expenses safe on any device.
+        </div>
+    }
+
+    <div class="page-head">
+        <div>
+            <h1 class="page-title">My Expenses</h1>
+            <p class="page-sub">Log what you spend and see where your allowance goes.</p>
+        </div>
+        <div class="stat-card">
+            <span class="stat-label">Total spent</span>
+            <span class="stat-value">PHP @Model.TotalSpent.ToString("N2")</span>
+        </div>
+    </div>
+
+    <div class="app-card mb-4">
+        <h2 class="card-title-sm">Add an expense</h2>
+        <form method="post">
+            <div class="row g-3 align-items-end">
+                <div class="col-6 col-md-2">
+                    <label asp-for="Amount" class="form-label"></label>
+                    <input asp-for="Amount" class="form-control" />
+                    <span asp-validation-for="Amount" class="text-danger small"></span>
+                </div>
+                <div class="col-12 col-md-4">
+                    <label asp-for="Note" class="form-label"></label>
+                    <input asp-for="Note" class="form-control" placeholder="e.g. Jollibee lunch" />
+                    <span asp-validation-for="Note" class="text-danger small"></span>
+                </div>
+                <div class="col-6 col-md-3">
+                    <label asp-for="Category" class="form-label"></label>
+                    <select asp-for="Category" class="form-select">
+                        <option>Food</option>
+                        <option>Transport</option>
+                        <option>School Supplies</option>
+                        <option>Load/Internet</option>
+                        <option>Entertainment</option>
+                        <option>Bills</option>
+                        <option>Others</option>
+                    </select>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label asp-for="SpentOn" class="form-label"></label>
+                    <input asp-for="SpentOn" type="date" class="form-control" />
+                </div>
+                <div class="col-12 col-md-1 d-grid">
+                    <button type="submit" class="btn btn-primary">Add</button>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <div class="app-card">
+        <h2 class="card-title-sm">Recent expenses</h2>
+
+        @if (Model.ExpenseList.Count == 0)
+        {
+            <p class="empty-state">No expenses yet. Add your first one above.</p>
+        }
+        else
+        {
+            <ul class="expense-list">
+                @foreach (var item in Model.ExpenseList)
+                {
+                    string catClass = item.Category.ToLower().Replace(" ", "-").Replace("/", "-");
+
+                    <li class="expense-item">
+                        <div class="expense-main">
+                            <div class="expense-note">@item.Note</div>
+                            <div class="expense-meta">
+                                <span class="cat cat-@catClass">@item.Category</span>
+                                <span>@item.SpentOn.ToString("MMM d, yyyy")</span>
+                            </div>
+                        </div>
+                        <div class="expense-side">
+                            <span class="amount">PHP @item.Amount.ToString("N2")</span>
+                            <form method="post" asp-page-handler="Delete" asp-route-id="@item.Id">
+                                <button type="submit" class="btn-delete">Delete</button>
+                            </form>
+                        </div>
+                    </li>
+                }
+            </ul>
+        }
+    </div>
+}
+else
+{
+    <section class="hero">
+        <span class="hero-badge">Student budget tracker</span>
+        <h1 class="hero-title">Know where your <span>allowance</span> goes.</h1>
+        <p class="hero-text">
+            GastoGuru sorts your expenses for you and gives simple tips, so your money lasts until the end of the month.
+        </p>
+        <div class="hero-actions">
+            <a class="btn btn-primary btn-lg" asp-area="Identity" asp-page="/Account/Register">Get started</a>
+            <a class="btn btn-soft btn-lg" asp-area="Identity" asp-page="/Account/Login">Log in</a>
+        </div>
+    </section>
+
+    <section class="feature-grid">
+        <div class="feature">
+            <div class="feature-icon">1</div>
+            <h3>Log in seconds</h3>
+            <p>Type a short note like &ldquo;Jollibee lunch 120&rdquo; and you&rsquo;re done.</p>
+        </div>
+        <div class="feature">
+            <div class="feature-icon">2</div>
+            <h3>Sorted by AI</h3>
+            <p>Food, transport, load and more are categorized automatically.</p>
+        </div>
+        <div class="feature">
+            <div class="feature-icon">3</div>
+            <h3>See your habits</h3>
+            <p>Charts and weekly tips show where you can save.</p>
+        </div>
+    </section>
+}
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}
