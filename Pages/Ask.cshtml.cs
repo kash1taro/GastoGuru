@@ -3,10 +3,13 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace GastoGuru.Pages;
 
 [Authorize]
+
+[EnableRateLimiting("ai")]
 public class AskModel : PageModel
 {
     private readonly IAskService _ask;
