@@ -1,10 +1,12 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace GastoGuru.Pages;
 
 [Authorize]
+[EnableRateLimiting("ai")]
 public class InsightsModel : PageModel
 {
     private readonly IInsightsService _insights;

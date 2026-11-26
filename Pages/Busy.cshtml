@@ -1,0 +1,13 @@
+﻿@page
+@model GastoGuru.Pages.BusyModel
+@{
+    ViewData["Title"] = "Slow down";
+}
+
+<div class="app-card text-center my-5">
+    <h1 class="card-title-sm">Whoa, slow down! ⏳</h1>
+    <p class="text-muted">
+        You've sent a lot of requests in a short time. Please wait about a minute, then try again.
+    </p>
+    <a asp-page="/Index" class="btn btn-primary">Back to home</a>
+</div>
