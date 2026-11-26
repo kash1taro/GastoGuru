@@ -10,10 +10,12 @@ namespace GastoGuru.Pages;
 public class IndexModel : PageModel
 {
     private readonly AppDbContext _db;
+    private readonly ICategorizationService _categorizer;
 
-    public IndexModel(AppDbContext db)
+    public IndexModel(AppDbContext db, ICategorizationService categorizer)
     {
         _db = db;
+        _categorizer = categorizer;
     }
 
     public List<Expense> ExpenseList { get; set; } = new List<Expense>();
@@ -30,7 +32,7 @@ public class IndexModel : PageModel
     public string Note { get; set; } = string.Empty;
 
     [BindProperty]
-    public string Category { get; set; } = "Others";
+    public string? Category { get; set; }
 
     [BindProperty]
     [Display(Name = "Date")]
@@ -44,7 +46,7 @@ public class IndexModel : PageModel
         }
     }
 
-    public IActionResult OnPost()
+    public async Task<IActionResult> OnPostAsync(CancellationToken ct)
     {
         if (!IsLoggedIn())
         {
@@ -57,15 +59,22 @@ public class IndexModel : PageModel
             return Page();
         }
 
+        // If the user picked a real category, keep it. Otherwise let the AI decide.
+        string category = Category ?? "";
+        if (!ExpenseCategories.All.Contains(category))
+        {
+            category = await _categorizer.CategorizeAsync(Note, ct);
+        }
+
         Expense expense = new Expense();
         expense.UserId = GetUserId();
         expense.Amount = Amount;
         expense.Note = Note;
-        expense.Category = Category;
+        expense.Category = category;
         expense.SpentOn = SpentOn;
 
         _db.Expenses.Add(expense);
-        _db.SaveChanges();
+        await _db.SaveChangesAsync(ct);
 
         return RedirectToPage();
     }
