@@ -28,6 +28,8 @@ else
 
 builder.Services.AddScoped<IInsightsService, InsightsService>();
 
+builder.Services.AddScoped<IAskService, AskService>();
+
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
