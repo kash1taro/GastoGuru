@@ -1,0 +1,8 @@
+﻿@model List<BudgetAlert>
+
+@foreach (var alert in Model)
+{
+    <div class="alert alert-@(alert.Level == "danger" ? "danger" : "warning") mb-3" role="alert">
+        @alert.Message
+    </div>
+}

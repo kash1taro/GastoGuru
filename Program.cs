@@ -58,6 +58,8 @@ builder.Services.AddRateLimiter(options =>
     };
 });
 
+builder.Services.AddScoped<IBudgetAlertService, BudgetAlertService>();
+
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
