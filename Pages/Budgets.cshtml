@@ -1,0 +1,200 @@
+@page
+@model GastoGuru.Pages.BudgetsModel
+@using GastoGuru.Models
+@using GastoGuru.Services
+@functions {
+    private static string IconFor(string? category)
+    {
+        string name = (category ?? string.Empty).ToLower();
+
+        if (name == "food") return "bi-cup-hot-fill";
+        if (name == "transport" || name == "transportation") return "bi-bus-front-fill";
+        if (name == "school supplies") return "bi-backpack-fill";
+        if (name == "load/internet") return "bi-wifi";
+        if (name == "entertainment") return "bi-controller";
+        if (name == "bills") return "bi-receipt";
+        if (name == "personal needs") return "bi-bag-heart-fill";
+        if (name == "others") return "bi-three-dots";
+        return "bi-tag-fill";
+    }
+}
+@{
+    ViewData["Title"] = "Budgets";
+}
+
+<div class="bp-head">
+    <h1>Budgets</h1>
+    <p>Limits and categories</p>
+</div>
+
+@if (!string.IsNullOrEmpty(Model.SuccessMessage))
+{
+    <div class="notice-ok"><i class="bi bi-check-circle-fill"></i>@Model.SuccessMessage</div>
+}
+@if (!string.IsNullOrEmpty(Model.ErrorMessage))
+{
+    <div class="notice-err"><i class="bi bi-exclamation-circle-fill"></i>@Model.ErrorMessage</div>
+}
+
+<section class="bp-section">
+    <div class="bp-section-head">
+        <div class="bp-title">
+            <span class="bp-icon bp-pink"><i class="bi bi-piggy-bank-fill"></i></span>
+            <div>
+                <h2>Monthly limits</h2>
+                <p>@Model.MonthText</p>
+            </div>
+        </div>
+    </div>
+
+    <form method="post" asp-page-handler="Save">
+        <div class="bc-grid">
+            @foreach (var row in Model.Rows)
+            {
+                int rawPercent = 0;
+                if (Model.PercentRaw.ContainsKey(row.CategoryId))
+                {
+                    rawPercent = Model.PercentRaw[row.CategoryId];
+                }
+
+                bool hasLimit = row.Limit.HasValue && row.Limit.Value > 0;
+                string stateClass = "";
+                string statusText = "";
+                string statusIcon = "";
+
+                if (hasLimit)
+                {
+                    stateClass = "bc-ok";
+                    statusText = "On track";
+                    statusIcon = "bi-check-circle-fill";
+                    if (rawPercent >= 100)
+                    {
+                        stateClass = "bc-over";
+                        statusText = "Over";
+                        statusIcon = "bi-exclamation-octagon-fill";
+                    }
+                    else if (rawPercent >= 80)
+                    {
+                        stateClass = "bc-warn";
+                        statusText = "Near limit";
+                        statusIcon = "bi-exclamation-triangle-fill";
+                    }
+                }
+
+                <div class="bc-card @stateClass" style="--c:@row.Color">
+                    <div class="bc-head">
+                        <span class="bc-icon"><i class="bi @IconFor(row.Name)"></i></span>
+                        <div class="bc-name">
+                            <strong>@row.Name</strong>
+                            <small>PHP @row.Spent.ToString("N2") spent</small>
+                        </div>
+                        @if (hasLimit)
+                        {
+                            <span class="bc-status"><i class="bi @statusIcon"></i>@statusText</span>
+                        }
+                    </div>
+
+                    <div class="bc-input">
+                        <span>PHP</span>
+                        <input type="text" inputmode="decimal" name="limit_@row.CategoryId"
+                               value="@(row.Limit.HasValue ? row.Limit.Value.ToString("0.##") : "")"
+                               placeholder="No limit" autocomplete="off" />
+                    </div>
+
+                    @if (hasLimit)
+                    {
+                        <div class="bc-bar"><span style="width:@(row.Percent)%"></span></div>
+                        <div class="bc-foot">@rawPercent% of PHP @row.Limit.Value.ToString("N2")</div>
+                    }
+                </div>
+            }
+        </div>
+
+        <div class="bp-actions">
+            <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i>Save limits</button>
+        </div>
+    </form>
+
+    @if (Model.LimitCount > 0)
+    {
+        <form method="post" asp-page-handler="Clear" data-confirm="Remove all limits?" class="bp-clear">
+            <button type="submit" class="bp-link"><i class="bi bi-x-circle"></i>Remove all limits</button>
+        </form>
+    }
+</section>
+
+<section id="manage" class="bp-section">
+    <div class="bp-section-head">
+        <div class="bp-title">
+            <span class="bp-icon bp-purple"><i class="bi bi-tags-fill"></i></span>
+            <div>
+                <h2>Categories</h2>
+                <p>Add, rename or delete</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="mc-panel">
+        <form method="post" asp-page-handler="AddCategory" class="mc-add">
+            <input type="color" name="color" value="#8a63d2" class="mc-color" title="Pick a color" />
+            <input type="text" name="name" class="mc-text" maxlength="50" placeholder="New category name" required />
+            <button type="submit" class="btn btn-primary"><i class="bi bi-plus-lg"></i>Add</button>
+        </form>
+
+        <ul class="mc-list">
+            @foreach (Category c in Model.Categories)
+            {
+                bool isOthers = CategoryService.IsOthers(c.Name);
+                int used = Model.UsageByName.ContainsKey(c.Name) ? Model.UsageByName[c.Name] : 0;
+
+                if (Model.EditingCategoryId == c.Id)
+                {
+                    <li class="mc-row">
+                        <form method="post" asp-page-handler="UpdateCategory" class="mc-edit">
+                            <input type="hidden" name="id" value="@c.Id" />
+                            <input type="color" name="color" value="@c.Color" class="mc-color" />
+                            <input type="text" name="name" value="@c.Name" maxlength="50" class="mc-text" readonly="@isOthers" required />
+                            <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-check-lg"></i>Save</button>
+                            <a class="btn btn-soft btn-sm" asp-page="/Budgets" asp-fragment="manage">Cancel</a>
+                        </form>
+                    </li>
+                }
+                else
+                {
+                    <li class="mc-row">
+                        <div class="mc-info" style="--c:@c.Color">
+                            <span class="mc-chip"><i class="bi @IconFor(c.Name)"></i></span>
+                            <div>
+                                <strong>@c.Name</strong>
+                                <small>@used expense(s)</small>
+                            </div>
+                        </div>
+                        <div class="mc-actions">
+                            <a class="icon-btn" title="Edit" asp-page="/Budgets" asp-route-editId="@c.Id" asp-fragment="manage"><i class="bi bi-pencil-fill"></i></a>
+                            @if (!isOthers)
+                            {
+                                <form method="post" asp-page-handler="DeleteCategory" data-confirm="Delete @(c.Name)? @(used) expense(s) will be moved to Others.">
+                                    <input type="hidden" name="id" value="@c.Id" />
+                                    <button type="submit" class="icon-btn icon-danger" title="Delete"><i class="bi bi-trash3-fill"></i></button>
+                                </form>
+                            }
+                        </div>
+                    </li>
+                }
+            }
+        </ul>
+    </div>
+</section>
+
+@section Scripts {
+    <script>
+        var confirmForms = document.querySelectorAll("form[data-confirm]");
+        for (var i = 0; i < confirmForms.length; i++) {
+            confirmForms[i].addEventListener("submit", function (event) {
+                if (!confirm(this.getAttribute("data-confirm"))) {
+                    event.preventDefault();
+                }
+            });
+        }
+    </script>
+}
