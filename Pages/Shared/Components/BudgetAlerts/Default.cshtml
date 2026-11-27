@@ -2,7 +2,11 @@
 
 @foreach (var alert in Model)
 {
-    <div class="alert alert-@(alert.Level == "danger" ? "danger" : "warning") mb-3" role="alert">
-        @alert.Message
+    bool isDanger = alert.Level == "danger";
+    <div class="budget-alert @(isDanger ? "budget-danger" : "budget-warn")" role="alert">
+        <span class="budget-alert-icon">
+            <i class="bi @(isDanger ? "bi-exclamation-octagon-fill" : "bi-exclamation-triangle-fill")"></i>
+        </span>
+        <span>@alert.Message</span>
     </div>
 }
