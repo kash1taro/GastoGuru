@@ -45,16 +45,7 @@
         var monthTotals = @Json.Serialize(Model.MonthTotals);
         var categoryLabels = @Json.Serialize(Model.CategoryLabels);
         var categoryTotals = @Json.Serialize(Model.CategoryTotals);
-
-        var colorMap = {
-            "Food": "#f5a742",
-            "Transport": "#4f86e0",
-            "School Supplies": "#8a63d2",
-            "Load/Internet": "#2bb3d4",
-            "Entertainment": "#e0568f",
-            "Bills": "#e3c13a",
-            "Others": "#9aa8ae"
-        };
+        var categoryColors = @Json.Serialize(Model.CategoryColors);
 
         new Chart(document.getElementById("monthChart"), {
             type: "bar",
@@ -71,17 +62,11 @@
 
         var categoryCanvas = document.getElementById("categoryChart");
         if (categoryCanvas) {
-            var pieColors = [];
-            for (var i = 0; i < categoryLabels.length; i++) {
-                var c = colorMap[categoryLabels[i]];
-                pieColors.push(c ? c : "#9aa8ae");
-            }
-
             new Chart(categoryCanvas, {
                 type: "doughnut",
                 data: {
                     labels: categoryLabels,
-                    datasets: [{ data: categoryTotals, backgroundColor: pieColors, borderWidth: 2, borderColor: "#ffffff" }]
+                    datasets: [{ data: categoryTotals, backgroundColor: categoryColors, borderWidth: 2, borderColor: "#ffffff" }]
                 },
                 options: {
                     maintainAspectRatio: false,
