@@ -7,17 +7,6 @@ public class OpenAiCategorizationService : ICategorizationService
     private readonly ChatClient _chat;
     private readonly ILogger<OpenAiCategorizationService> _logger;
 
-    private static readonly string Schema = $$"""
-    {
-      "type": "object",
-      "properties": {
-        "category": { "type": "string", "enum": [{{string.Join(",", ExpenseCategories.All.Select(c => $"\"{c}\""))}}] }
-      },
-      "required": ["category"],
-      "additionalProperties": false
-    }
-    """;
-
     public OpenAiCategorizationService(KeywordCategorizer keywords, IConfiguration config,
         ILogger<OpenAiCategorizationService> logger)
     {
@@ -28,22 +17,26 @@ public class OpenAiCategorizationService : ICategorizationService
         _chat = new ChatClient("gpt-4o-mini", apiKey);
     }
 
-    public async Task<string> CategorizeAsync(string note, CancellationToken ct = default)
+    public async Task<string> CategorizeAsync(string note, IReadOnlyList<string> categories, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(note)) return ExpenseCategories.Others;
 
-        // 1. Cheap keyword check first (saves API calls)
-        var hit = _keywords.TryCategorize(note);
+        IReadOnlyList<string> allowed = categories.Count > 0
+            ? categories
+            : new[] { ExpenseCategories.Others };
+
+        // 1. Cheap keyword check first (only if the user still has that category)
+        var hit = MatchAllowed(allowed, _keywords.TryCategorize(note));
         if (hit != null) return hit;
 
-        // 2. Fall back to the model
+        // 2. Fall back to the model, limited to this user's categories
         try
         {
             var options = new ChatCompletionOptions
             {
                 ResponseFormat = ChatResponseFormat.CreateJsonSchemaFormat(
                     jsonSchemaFormatName: "expense_category",
-                    jsonSchema: BinaryData.FromString(Schema),
+                    jsonSchema: BuildSchema(allowed),
                     jsonSchemaIsStrict: true),
                 Temperature = 0
             };
@@ -51,8 +44,9 @@ public class OpenAiCategorizationService : ICategorizationService
             var messages = new ChatMessage[]
             {
                 new SystemChatMessage(
-                    "You classify a Filipino student's expense note into exactly one category. " +
-                    "Notes may be in English, Tagalog, or Taglish. Use 'Others' if unsure."),
+                    "You classify a Filipino student's expense note into exactly one of the allowed categories. " +
+                    "Notes may be in English, Tagalog, or Taglish. " +
+                    "Choose the best match, and use 'Others' if unsure."),
                 new UserChatMessage(note)
             };
 
@@ -60,14 +54,30 @@ public class OpenAiCategorizationService : ICategorizationService
             using var doc = JsonDocument.Parse(result.Content[0].Text);
             var category = doc.RootElement.GetProperty("category").GetString();
 
-            return category != null && ExpenseCategories.All.Contains(category)
-                ? category
-                : ExpenseCategories.Others;
+            return MatchAllowed(allowed, category) ?? ExpenseCategories.Others;
         }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "OpenAI categorization failed for note: {Note}", note);
             return ExpenseCategories.Others; // never block saving an expense
         }
+    }
+
+    private static string? MatchAllowed(IReadOnlyList<string> allowed, string? name)
+    {
+        if (name == null) return null;
+        return allowed.FirstOrDefault(c => string.Equals(c, name, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static BinaryData BuildSchema(IReadOnlyList<string> allowed)
+    {
+        var schema = new
+        {
+            type = "object",
+            properties = new { category = new { type = "string", @enum = allowed } },
+            required = new[] { "category" },
+            additionalProperties = false
+        };
+        return BinaryData.FromString(JsonSerializer.Serialize(schema));
     }
 }
