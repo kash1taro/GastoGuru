@@ -1,6 +1,7 @@
 ﻿using System.Globalization;
 using System.Text;
 using GastoGuru.Data;
+using GastoGuru.Services;
 using Microsoft.EntityFrameworkCore;
 using OpenAI.Chat;
 
@@ -30,7 +31,6 @@ public class InsightsService : IInsightsService
         var today = DateTime.Today;
         var weekStart = today.AddDays(-6);
         var tomorrow = today.AddDays(1);
-        var monthStart = new DateTime(today.Year, today.Month, 1);
 
         var weekExpenses = await _db.Expenses
             .Where(e => e.UserId == userId && e.SpentOn >= weekStart && e.SpentOn < tomorrow)
@@ -39,11 +39,21 @@ public class InsightsService : IInsightsService
         if (weekExpenses.Count == 0)
             return "You haven't logged any expenses in the last 7 days. Add some and check back for your insights!";
 
-        var monthSpent = await _db.Expenses
-            .Where(e => e.UserId == userId && e.SpentOn >= monthStart && e.SpentOn < tomorrow)
-            .SumAsync(e => e.Amount, ct);
-
         var profile = await _db.UserProfiles.FirstOrDefaultAsync(p => p.UserId == userId, ct);
+
+        // The allowance period follows the user's Daily, Weekly or Monthly setting
+        var frequency = AllowancePeriod.Normalize(profile?.AllowanceFrequency);
+        var resetDay = profile?.ResetDay ?? 1;
+        var periodStart = AllowancePeriod.GetStart(frequency, resetDay, today);
+        var periodEnd = AllowancePeriod.GetNextReset(frequency, resetDay, today);
+
+        var periodWord = frequency == "Daily" ? "today"
+                       : frequency == "Weekly" ? "this week"
+                       : "this month";
+
+        var periodSpent = await _db.Expenses
+            .Where(e => e.UserId == userId && e.SpentOn >= periodStart && e.SpentOn < periodEnd)
+            .SumAsync(e => e.Amount, ct);
 
         // Do the math in C#, not in the AI
         var weekTotal = weekExpenses.Sum(e => e.Amount);
@@ -52,7 +62,7 @@ public class InsightsService : IInsightsService
 
         sb.AppendLine($"Last 7 days total spent: PHP {weekTotal.ToString("N2", inv)}");
         sb.AppendLine($"Daily average: PHP {(weekTotal / 7).ToString("N2", inv)}");
-        sb.AppendLine("Spending by category:");
+        sb.AppendLine("Spending by category (last 7 days):");
         foreach (var g in weekExpenses.GroupBy(e => e.Category).OrderByDescending(g => g.Sum(e => e.Amount)))
         {
             var amount = g.Sum(e => e.Amount);
@@ -62,14 +72,14 @@ public class InsightsService : IInsightsService
 
         if (profile is { MonthlyAllowance: > 0 })
         {
-            var daysLeft = DateTime.DaysInMonth(today.Year, today.Month) - today.Day;
-            sb.AppendLine($"Monthly allowance: PHP {profile.MonthlyAllowance.ToString("N2", inv)}");
-            sb.AppendLine($"Spent this month so far: PHP {monthSpent.ToString("N2", inv)}");
-            sb.AppendLine($"Remaining to spend this month (after setting aside the savings goal): PHP {(profile.MonthlyAllowance - profile.SavingsGoal - monthSpent).ToString("N2", inv)}");
-            sb.AppendLine($"Days left in the month: {daysLeft}");
+            var daysLeft = (periodEnd.Date - today.Date).Days; // including today
+            sb.AppendLine($"{frequency} allowance: PHP {profile.MonthlyAllowance.ToString("N2", inv)}");
+            sb.AppendLine($"Spent {periodWord} so far: PHP {periodSpent.ToString("N2", inv)}");
+            sb.AppendLine($"Remaining to spend {periodWord} (after setting aside the savings goal): PHP {(profile.MonthlyAllowance - profile.SavingsGoal - periodSpent).ToString("N2", inv)}");
+            sb.AppendLine($"Days left in this allowance period (including today): {daysLeft}");
         }
         if (profile is { SavingsGoal: > 0 })
-            sb.AppendLine($"Monthly savings goal: PHP {profile.SavingsGoal.ToString("N2", inv)}");
+            sb.AppendLine($"{frequency} savings goal: PHP {profile.SavingsGoal.ToString("N2", inv)}");
 
         var summary = sb.ToString();
 
