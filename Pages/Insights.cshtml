@@ -4,5 +4,35 @@
     ViewData["Title"] = "Weekly Insights";
 }
 
-<h1>Weekly Insights</h1>
-<div class="card p-3" style="white-space: pre-line;">@Model.InsightText</div>
+<div class="dash-head">
+    <h1 class="page-title">Weekly Insights</h1>
+    <p class="page-sub">A short look at how your spending went this week.</p>
+</div>
+
+<div class="app-card mb-4">
+    <div class="sec-head">
+        <span class="sec-icon sec-amber"><i class="bi bi-lightbulb-fill"></i></span>
+        <div>
+            <h2 class="sec-title">Your summary</h2>
+            <p class="sec-sub">Made from your own expenses.</p>
+        </div>
+    </div>
+    <div class="answer-box answer-amber">@Model.InsightText</div>
+</div>
+
+<div class="link-row">
+    <a asp-page="/Reports" class="link-card">
+        <span class="sec-icon sec-blue"><i class="bi bi-bar-chart-line-fill"></i></span>
+        <span>
+            <strong>See your reports</strong>
+            <small>Monthly and category graphs</small>
+        </span>
+    </a>
+    <a asp-page="/Ask" class="link-card">
+        <span class="sec-icon sec-purple"><i class="bi bi-chat-dots-fill"></i></span>
+        <span>
+            <strong>Ask GastoGuru</strong>
+            <small>Ask a question about your budget</small>
+        </span>
+    </a>
+</div>
