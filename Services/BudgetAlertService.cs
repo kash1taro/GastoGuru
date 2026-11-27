@@ -1,5 +1,6 @@
 ﻿using System.Globalization;
 using GastoGuru.Data;
+using GastoGuru.Services;
 using Microsoft.EntityFrameworkCore;
 
 public record BudgetAlert(string Level, string Message); // Level: "warning" or "danger"
@@ -27,8 +28,6 @@ public class BudgetAlertService : IBudgetAlertService
         var inv = CultureInfo.InvariantCulture;
 
         var today = DateTime.Today;
-        var tomorrow = today.AddDays(1);
-        var monthStart = new DateTime(today.Year, today.Month, 1);
 
         var profile = await _db.UserProfiles.FirstOrDefaultAsync(p => p.UserId == userId, ct);
         if (profile == null || profile.MonthlyAllowance <= 0)
@@ -39,25 +38,37 @@ public class BudgetAlertService : IBudgetAlertService
         if (spendable <= 0)
             return alerts;
 
-        var monthSpent = await _db.Expenses
-            .Where(e => e.UserId == userId && e.SpentOn >= monthStart && e.SpentOn < tomorrow)
+        // The allowance period follows the user's Daily, Weekly or Monthly setting
+        var frequency = AllowancePeriod.Normalize(profile.AllowanceFrequency);
+        var periodStart = AllowancePeriod.GetStart(frequency, profile.ResetDay, today);
+        var periodEnd = AllowancePeriod.GetNextReset(frequency, profile.ResetDay, today);
+
+        var periodPhrase = "for this month";
+        if (frequency == "Daily")
+            periodPhrase = "for today";
+        else if (frequency == "Weekly")
+            periodPhrase = "for this week";
+
+        var periodSpent = await _db.Expenses
+            .Where(e => e.UserId == userId && e.SpentOn >= periodStart && e.SpentOn < periodEnd)
             .SumAsync(e => e.Amount, ct);
 
-        var used = monthSpent / spendable;
+        var used = periodSpent / spendable;
 
         if (used >= OverAt)
         {
-            var over = monthSpent - spendable;
+            var over = periodSpent - spendable;
             alerts.Add(new BudgetAlert("danger",
-                $"You've used up your spendable budget for this month. You're PHP {over.ToString("N2", inv)} over, which eats into your savings goal."));
+                $"You've used up your spendable budget {periodPhrase}. You're PHP {over.ToString("N2", inv)} over, which eats into your savings goal."));
         }
         else if (used >= WarnAt)
         {
-            var left = spendable - monthSpent;
+            var left = spendable - periodSpent;
             alerts.Add(new BudgetAlert("warning",
-                $"Heads up: you've used {(used * 100).ToString("N0", inv)}% of your spendable budget. Only PHP {left.ToString("N2", inv)} left this month."));
+                $"Heads up: you've used {(used * 100).ToString("N0", inv)}% of your spendable budget. Only PHP {left.ToString("N2", inv)} left {periodPhrase}."));
         }
 
         return alerts;
     }
 }
+

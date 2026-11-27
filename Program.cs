@@ -16,6 +16,7 @@ void ConfigureDatabase(DbContextOptionsBuilder options)
 }
 
 builder.Services.AddDbContext<AppDbContext>(ConfigureDatabase);
+builder.Services.AddScoped<GastoGuru.Services.CategoryService>();
 
 builder.Services.AddDefaultIdentity<IdentityUser>()
     .AddEntityFrameworkStores<AppDbContext>();
