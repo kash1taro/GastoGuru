@@ -12,4 +12,5 @@ public class AppDbContext : IdentityDbContext
 
     public DbSet<Expense> Expenses { get; set; } = null!;
     public DbSet<UserProfile> UserProfiles { get; set; } = null!;
+    public DbSet<Category> Categories { get; set; } = null!;
 }

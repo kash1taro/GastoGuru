@@ -20,4 +20,12 @@ public class UserProfile
 
     [Column(TypeName = "decimal(18,2)")]
     public decimal SavingsGoal { get; set; }
+
+    // Daily, Weekly or Monthly
+    [MaxLength(10)]
+    public string AllowanceFrequency { get; set; } = "Monthly";
+
+    // Monthly: day of the month (1 to 28). Weekly: day of the week (0 = Sunday to 6 = Saturday).
+    public int ResetDay { get; set; } = 1;
 }
+

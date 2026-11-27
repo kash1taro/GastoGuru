@@ -1,6 +1,7 @@
-﻿using System.Security.Claims;
+using System.Security.Claims;
 using GastoGuru.Data;
 using GastoGuru.Models;
+using GastoGuru.Services;
 using Microsoft.AspNetCore.Mvc;
 
 namespace GastoGuru.ViewComponents;
@@ -18,29 +19,38 @@ public class DashboardSummaryViewComponent : ViewComponent
     {
         string userId = UserClaimsPrincipal.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
         DateTime today = DateTime.Today;
-        DateTime monthStart = new DateTime(today.Year, today.Month, 1);
 
         DashboardData data = new DashboardData();
-
-        var spentQuery = from e in _db.Expenses
-                         where e.UserId == userId && e.SpentOn >= monthStart
-                         select e.Amount;
-        List<decimal> amounts = spentQuery.ToList();
-        data.MonthTotal = amounts.Sum();
 
         var profileQuery = from p in _db.UserProfiles
                            where p.UserId == userId
                            select p;
         UserProfile? profile = profileQuery.FirstOrDefault();
 
+        string frequency = "Monthly";
+        int resetDay = 1;
         if (profile != null)
         {
+            frequency = AllowancePeriod.Normalize(profile.AllowanceFrequency);
+            resetDay = profile.ResetDay;
             data.DisplayName = profile.DisplayName;
             data.MonthlyAllowance = profile.MonthlyAllowance;
             data.SavingsGoal = profile.SavingsGoal;
             data.HasAllowance = profile.MonthlyAllowance > 0;
-            data.RemainingBudget = profile.MonthlyAllowance - profile.SavingsGoal - data.MonthTotal;
         }
+
+        DateTime start = AllowancePeriod.GetStart(frequency, resetDay, today);
+        DateTime next = AllowancePeriod.GetNextReset(frequency, resetDay, today);
+
+        var spentQuery = from e in _db.Expenses
+                         where e.UserId == userId && e.SpentOn >= start && e.SpentOn < next
+                         select e.Amount;
+        List<decimal> amounts = spentQuery.ToList();
+
+        data.MonthTotal = amounts.Sum();
+        data.SpentLabel = AllowancePeriod.SpentLabel(frequency);
+        data.ResetText = "Resets " + next.ToString("MMM d");
+        data.RemainingBudget = data.MonthlyAllowance - data.SavingsGoal - data.MonthTotal;
 
         return View(data);
     }

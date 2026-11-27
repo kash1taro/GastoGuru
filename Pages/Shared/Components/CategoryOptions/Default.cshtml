@@ -1,0 +1,6 @@
+@model GastoGuru.ViewComponents.CategoryOptionsModel
+
+@foreach (string name in Model.Names)
+{
+    <option value="@name" selected="@(name == Model.Selected)">@name</option>
+}
