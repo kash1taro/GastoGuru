@@ -4,6 +4,7 @@ using GastoGuru.Data;
 using GastoGuru.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using GastoGuru.Services;
 
 namespace GastoGuru.Pages;
 
@@ -11,11 +12,13 @@ public class IndexModel : PageModel
 {
     private readonly AppDbContext _db;
     private readonly ICategorizationService _categorizer;
+    private readonly CategoryService _categories;
 
-    public IndexModel(AppDbContext db, ICategorizationService categorizer)
+    public IndexModel(AppDbContext db, ICategorizationService categorizer, CategoryService categories)
     {
         _db = db;
         _categorizer = categorizer;
+        _categories = categories;
     }
 
     public List<Expense> ExpenseList { get; set; } = new List<Expense>();
@@ -59,15 +62,15 @@ public class IndexModel : PageModel
             return Page();
         }
 
-        // If the user picked a real category, keep it. Otherwise let the AI decide.
-        string category = Category ?? "";
-        if (!ExpenseCategories.All.Contains(category))
-        {
-            category = await _categorizer.CategorizeAsync(Note, ct);
-        }
+        // If the user picked one of THEIR categories, keep it. Otherwise let the AI decide.
+        string userId = GetUserId();
+        List<string> names = _categories.GetNames(userId);
+
+        string? picked = names.FirstOrDefault(n => string.Equals(n, Category, StringComparison.OrdinalIgnoreCase));
+        string category = picked ?? await _categorizer.CategorizeAsync(Note, names, ct);
 
         Expense expense = new Expense();
-        expense.UserId = GetUserId();
+        expense.UserId = userId;
         expense.Amount = Amount;
         expense.Note = Note;
         expense.Category = category;
