@@ -65,13 +65,12 @@
             <ul class="expense-list">
                 @foreach (var item in Model.ExpenseList)
                 {
-                    string catClass = item.Category.ToLower().Replace(" ", "-").Replace("/", "-");
-
+                    string color = Model.CategoryColors.TryGetValue(item.Category, out var c) ? c : "#9aa8ae";
                     <li class="expense-item">
                         <div class="expense-main">
                             <div class="expense-note">@item.Note</div>
                             <div class="expense-meta">
-                                <span class="cat cat-@catClass">@item.Category</span>
+                                <span class="cat" style="background-color:@(color)33; color:color-mix(in srgb, @color 55%, black)">@item.Category</span>
                                 <span>@item.SpentOn.ToString("MMM d, yyyy")</span>
                             </div>
                         </div>

@@ -1524,3 +1524,28 @@ body {
     }
 }
 
+/* Confirm popup, matched to the GastoGuru theme */
+#confirmModal .modal-content {
+    border-radius: 18px;
+    box-shadow: 0 20px 50px rgba(16, 40, 33, 0.2);
+}
+
+#confirmModal .btn {
+    border-radius: 10px;
+    padding: 0.55rem 1.25rem;
+    font-weight: 600;
+}
+
+#confirmModal .confirm-ok {
+    background-color: #1f8a70;
+    border: 1px solid #1f8a70;
+    color: #ffffff;
+}
+
+    #confirmModal .confirm-ok:hover,
+    #confirmModal .confirm-ok:focus {
+        background-color: #197559;
+        border-color: #197559;
+        color: #ffffff;
+    }
+

@@ -5,6 +5,7 @@ using GastoGuru.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using GastoGuru.Services;
 
 namespace GastoGuru.Pages;
 
@@ -12,10 +13,12 @@ namespace GastoGuru.Pages;
 public class ReportsModel : PageModel
 {
     private readonly AppDbContext _db;
+    private readonly CategoryService _categories;
 
-    public ReportsModel(AppDbContext db)
+    public ReportsModel(AppDbContext db, CategoryService categories)
     {
         _db = db;
+        _categories = categories;
     }
 
     public class MonthOption
@@ -37,6 +40,8 @@ public class ReportsModel : PageModel
 
     public List<string> CategoryLabels { get; set; } = new List<string>();
     public List<decimal> CategoryTotals { get; set; } = new List<decimal>();
+
+    public List<string> CategoryColors { get; set; } = new List<string>();
 
     public void OnGet()
     {
@@ -87,10 +92,13 @@ public class ReportsModel : PageModel
                          orderby total descending
                          select new { Name = g.Key, Total = total };
 
+        Dictionary<string, string> colorMap = _categories.GetColorMap(userId);
+
         foreach (var row in byCategory)
         {
             CategoryLabels.Add(row.Name);
             CategoryTotals.Add(row.Total);
+            CategoryColors.Add(colorMap.TryGetValue(row.Name, out var color) ? color : "#9aa8ae");
         }
     }
 }

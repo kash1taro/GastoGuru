@@ -23,6 +23,8 @@ public class IndexModel : PageModel
 
     public List<Expense> ExpenseList { get; set; } = new List<Expense>();
 
+    public Dictionary<string, string> CategoryColors { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
     public decimal TotalSpent { get; set; }
 
     [BindProperty]
@@ -119,6 +121,8 @@ public class IndexModel : PageModel
     private void LoadExpenses()
     {
         string userId = GetUserId();
+
+        CategoryColors = _categories.GetColorMap(userId);
 
         var query = from e in _db.Expenses
                     where e.UserId == userId
