@@ -55,6 +55,11 @@ public class EditModel : PageModel
 
     public IActionResult OnPost()
     {
+        if (SpentOn.Date > DateTime.Today)
+        {
+            ModelState.AddModelError(nameof(SpentOn), "You can't log an expense for a future date.");
+        }
+
         if (!ModelState.IsValid)
         {
             return Page();

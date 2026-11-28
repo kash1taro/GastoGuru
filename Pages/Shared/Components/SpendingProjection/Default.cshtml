@@ -1,0 +1,32 @@
+﻿@model global::SpendingProjection
+@{
+    bool hasBudget = Model.Spendable.HasValue;
+    decimal spendable = Model.Spendable ?? 0m;
+    bool over = hasBudget && Model.ProjectedTotal > spendable;
+    decimal left = spendable - Model.PeriodSpent;
+    string wrapperClass = over ? "budget-alert budget-warn" : "app-card mb-3";
+}
+
+<div class="@wrapperClass">
+    <span>
+        <i class="bi bi-graph-up-arrow me-1"></i>
+        <strong>Forecast:</strong>
+        at your recent pace of about PHP @Model.MovingAverage.ToString("N2") a day, you'll spend about
+        PHP @Model.ProjectedTotal.ToString("N2") by @Model.LastDay.ToString("MMM d").
+        @if (hasBudget)
+        {
+            if (over)
+            {
+                <text>That's about PHP @((Model.ProjectedTotal - spendable).ToString("N2")) over your spendable budget.</text>
+                if (left > 0 && Model.DaysAfterToday > 0)
+                {
+                    <text> To stay on budget, aim for about PHP @((left / Model.DaysAfterToday).ToString("N2")) a day.</text>
+                }
+            }
+            else
+            {
+                <text>That's about PHP @((spendable - Model.ProjectedTotal).ToString("N2")) under your spendable budget, so you're on track.</text>
+            }
+        }
+    </span>
+</div>

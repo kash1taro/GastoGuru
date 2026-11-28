@@ -58,6 +58,11 @@ public class IndexModel : PageModel
             return Challenge();
         }
 
+        if (SpentOn.Date > DateTime.Today)
+        {
+            ModelState.AddModelError(nameof(SpentOn), "You can't log an expense for a future date.");
+        }
+
         if (!ModelState.IsValid)
         {
             LoadExpenses();

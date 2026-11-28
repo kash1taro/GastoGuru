@@ -15,11 +15,14 @@ public class InsightsService : IInsightsService
     private readonly AppDbContext _db;
     private readonly ChatClient? _chat;
     private readonly ILogger<InsightsService> _logger;
+    private readonly ISpendingProjectionService _projection;
 
-    public InsightsService(AppDbContext db, IConfiguration config, ILogger<InsightsService> logger)
+    public InsightsService(AppDbContext db, IConfiguration config, ILogger<InsightsService> logger,
+        ISpendingProjectionService projection)
     {
         _db = db;
         _logger = logger;
+        _projection = projection;
 
         var apiKey = config["OpenAI:ApiKey"];
         if (!string.IsNullOrWhiteSpace(apiKey))
@@ -80,6 +83,17 @@ public class InsightsService : IInsightsService
         }
         if (profile is { SavingsGoal: > 0 })
             sb.AppendLine($"{frequency} savings goal: PHP {profile.SavingsGoal.ToString("N2", inv)}");
+
+        var forecast = await _projection.GetAsync(userId, ct);
+        if (forecast != null)
+        {
+            sb.AppendLine($"Forecast: at the recent pace of PHP {forecast.MovingAverage.ToString("N2", inv)} per day (7-day moving average), total spending by {forecast.LastDay.ToString("MMM d", inv)} will be about PHP {forecast.ProjectedTotal.ToString("N2", inv)}.");
+            if (forecast.Spendable.HasValue)
+            {
+                var diff = forecast.ProjectedTotal - forecast.Spendable.Value;
+                sb.AppendLine($"The forecast is {(diff > 0 ? "over" : "under")} the spendable budget (PHP {forecast.Spendable.Value.ToString("N2", inv)}) by PHP {Math.Abs(diff).ToString("N2", inv)}.");
+            }
+        }
 
         var summary = sb.ToString();
 
