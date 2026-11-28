@@ -12,7 +12,10 @@ builder.Services.AddRazorPages();
 void ConfigureDatabase(DbContextOptionsBuilder options)
 {
     string? connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
-    options.UseSqlServer(connectionString);
+    options.UseSqlServer(connectionString, sql => sql.EnableRetryOnFailure(
+        maxRetryCount: 5,
+        maxRetryDelay: TimeSpan.FromSeconds(10),
+        errorNumbersToAdd: null));
 }
 
 builder.Services.AddDbContext<AppDbContext>(ConfigureDatabase);
