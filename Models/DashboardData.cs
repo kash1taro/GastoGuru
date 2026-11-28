@@ -9,5 +9,6 @@ public class DashboardData
     public decimal MonthlyAllowance { get; set; }
     public decimal SavingsGoal { get; set; }
     public decimal RemainingBudget { get; set; }
+    public decimal DailyAverage { get; set; }
     public bool HasAllowance { get; set; }
 }

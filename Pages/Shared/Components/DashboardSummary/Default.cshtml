@@ -20,6 +20,10 @@
             <span class="stat-label">@Model.SpentLabel</span>
             <span class="stat-value">PHP @Model.MonthTotal.ToString("N2")</span>
         </div>
+        <div class="stat-card">
+            <span class="stat-label">Daily average</span>
+            <span class="stat-value">PHP @Model.DailyAverage.ToString("N2")</span>
+        </div>
         <div class="@leftClass">
             <span class="stat-label">Allowance left</span>
             @if (Model.HasAllowance)
