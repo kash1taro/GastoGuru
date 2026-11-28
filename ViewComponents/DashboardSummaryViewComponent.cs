@@ -51,6 +51,10 @@ public class DashboardSummaryViewComponent : ViewComponent
         data.SpentLabel = AllowancePeriod.SpentLabel(frequency);
         data.ResetText = "Resets " + next.ToString("MMM d");
         data.RemainingBudget = data.MonthlyAllowance - data.SavingsGoal - data.MonthTotal;
+        // Average spent per day since this allowance period started (including today)
+        int daysElapsed = (today.Date - start.Date).Days + 1;
+        if (daysElapsed < 1) daysElapsed = 1;
+        data.DailyAverage = data.MonthTotal / daysElapsed;
 
         return View(data);
     }
