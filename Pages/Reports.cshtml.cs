@@ -38,6 +38,9 @@ public class ReportsModel : PageModel
     public List<string> MonthLabels { get; set; } = new List<string>();
     public List<decimal> MonthTotals { get; set; } = new List<decimal>();
 
+    public List<string> WeekLabels { get; set; } = new List<string>();
+    public List<decimal> WeekTotals { get; set; } = new List<decimal>();
+
     public List<string> CategoryLabels { get; set; } = new List<string>();
     public List<decimal> CategoryTotals { get; set; } = new List<decimal>();
 
@@ -71,6 +74,23 @@ public class ReportsModel : PageModel
             option.Value = m.ToString("yyyy-MM");
             option.Text = m.ToString("MMMM yyyy");
             MonthOptions.Add(option);
+        }
+
+        // Weekly totals for the last 8 weeks (weeks start on Monday)
+        int daysSinceMonday = ((int)today.DayOfWeek + 6) % 7;
+        DateTime thisWeekStart = today.Date.AddDays(-daysSinceMonday);
+
+        for (int i = 7; i >= 0; i--)
+        {
+            DateTime weekStart = thisWeekStart.AddDays(-7 * i);
+            DateTime weekEnd = weekStart.AddDays(7);
+
+            decimal weekTotal = (from e in expenses
+                                 where e.SpentOn >= weekStart && e.SpentOn < weekEnd
+                                 select e.Amount).Sum();
+
+            WeekLabels.Add(weekStart.ToString("MMM d"));
+            WeekTotals.Add(weekTotal);
         }
 
         // Which month to show in the category chart
