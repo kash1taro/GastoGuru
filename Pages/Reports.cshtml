@@ -15,6 +15,12 @@
 </div>
 
 <div class="app-card mb-4">
+    <h2 class="card-title-sm">Weekly expenses (last 8 weeks)</h2>
+    <p class="text-muted small mb-2">Each point is a week starting Monday. The last one is this week so far.</p>
+    <div class="chart-box"><canvas id="weekChart"></canvas></div>
+</div>
+
+<div class="app-card mb-4">
     <div class="report-head">
         <h2 class="card-title-sm mb-0">Spending by category</h2>
         <form method="get" class="filter-row">
@@ -43,6 +49,8 @@
     <script>
         var monthLabels = @Json.Serialize(Model.MonthLabels);
         var monthTotals = @Json.Serialize(Model.MonthTotals);
+        var weekLabels = @Json.Serialize(Model.WeekLabels);
+        var weekTotals = @Json.Serialize(Model.WeekTotals);
         var categoryLabels = @Json.Serialize(Model.CategoryLabels);
         var categoryTotals = @Json.Serialize(Model.CategoryTotals);
         var categoryColors = @Json.Serialize(Model.CategoryColors);
@@ -52,6 +60,27 @@
             data: {
                 labels: monthLabels,
                 datasets: [{ label: "Spent (PHP)", data: monthTotals, backgroundColor: "#8cc63f", borderRadius: 6 }]
+            },
+            options: {
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: { y: { beginAtZero: true } }
+            }
+        });
+
+        new Chart(document.getElementById("weekChart"), {
+            type: "line",
+            data: {
+                labels: weekLabels,
+                datasets: [{
+                    label: "Spent (PHP)",
+                    data: weekTotals,
+                    borderColor: "#1f8a70",
+                    backgroundColor: "rgba(31, 138, 112, 0.15)",
+                    fill: true,
+                    tension: 0.3,
+                    pointRadius: 4
+                }]
             },
             options: {
                 maintainAspectRatio: false,
