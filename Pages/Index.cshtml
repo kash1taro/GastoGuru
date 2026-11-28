@@ -46,6 +46,7 @@
                 <div class="col-6 col-md-2">
                     <label asp-for="SpentOn" class="form-label"></label>
                     <input asp-for="SpentOn" type="date" class="form-control" />
+                    <span asp-validation-for="SpentOn" class="text-danger small"></span>
                 </div>
                 <div class="col-12 col-md-1 d-grid">
                     <button type="submit" class="btn btn-primary">Add</button>
