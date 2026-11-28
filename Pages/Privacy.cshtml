@@ -3,6 +3,68 @@
 @{
     ViewData["Title"] = "Privacy Policy";
 }
-<h1>@ViewData["Title"]</h1>
 
-<p>Use this page to detail your site's privacy policy.</p>
+<div class="dash-head">
+    <h1 class="page-title">Privacy Policy</h1>
+    <p class="page-sub">Last updated: November 29, 2026</p>
+</div>
+
+<div class="app-card mb-4">
+    <p>
+        GastoGuru is a student budget tracker built as a school project for CC316 (Application Development and
+        Emerging Technologies). It is not a commercial service. This page explains what information the app keeps
+        and how it is used.
+    </p>
+
+    <h2 class="card-title-sm mt-4">What we collect</h2>
+    <ul>
+        <li>Your account details: email address, display name, and a password (stored only as a secure hash, never as plain text).</li>
+        <li>The budget details you enter: monthly allowance, savings goal, category limits, and your custom categories.</li>
+        <li>Your expenses: the amount, the note you type, the category, and the date.</li>
+    </ul>
+
+    <h2 class="card-title-sm mt-4">How we use it</h2>
+    <p>
+        Your information is used only to run the app: showing your dashboard, reports, budget alerts, spending
+        forecast and CSV export. We do not sell it, show ads, or share it for marketing.
+    </p>
+
+    <h2 class="card-title-sm mt-4">AI features and OpenAI</h2>
+    <p>GastoGuru uses OpenAI (the GPT-4o mini model) for three features. This is what is sent to OpenAI:</p>
+    <ul>
+        <li><strong>Automatic categories:</strong> the note you type, only when our built-in keyword check does not recognize it.</li>
+        <li><strong>Weekly insights:</strong> a summary of your recent spending (amounts, categories, dates, your allowance and savings goal).</li>
+        <li><strong>Ask GastoGuru:</strong> your question, plus a summary of your own budget and recent expenses, including the notes you wrote.</li>
+    </ul>
+    <p>
+        Your email address, display name and password are not sent. All AI requests are made by our server, never
+        directly from your browser. OpenAI handles that data under its own terms and privacy policy. Please avoid
+        putting sensitive personal information in expense notes.
+    </p>
+
+    <h2 class="card-title-sm mt-4">AI answers can be wrong</h2>
+    <p>
+        Categories, insights, forecasts and answers are generated automatically and may contain mistakes. They are
+        general budgeting tips, not financial advice. You can always correct a category on the home page or on the
+        Edit page.
+    </p>
+
+    <h2 class="card-title-sm mt-4">Where your data is stored</h2>
+    <p>Your data is stored in a database hosted on Microsoft Azure. Each account can only see its own expenses.</p>
+
+    <h2 class="card-title-sm mt-4">Cookies and third-party content</h2>
+    <p>
+        GastoGuru uses essential cookies to keep you logged in and to protect forms from forgery. It does not use
+        advertising or tracking cookies. Some pages load code libraries (such as charts and icons) from public
+        content delivery networks, which can see your IP address, as with any website.
+    </p>
+
+    <h2 class="card-title-sm mt-4">Your choices</h2>
+    <p>
+        You can edit or delete any expense, category or budget limit at any time, and download all your expenses
+        with Export CSV. To have your account and its data deleted, contact us at jusmine.abejar@@ctu.edu.ph or chelseymae.cabag@@ctu.edu.ph.
+    </p>
+
+    <h2 class="card-title-sm mt-4">Changes</h2>
+    <p>If this policy changes, the date at the top of this page will be updated.</p>
+</div>
