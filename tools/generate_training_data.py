@@ -1,4 +1,6 @@
 # Builds MLData/expense_training.csv, the labelled data the ML.NET model is trained on.
+# Columns: Note, Category, Item (the base item, used to keep all variants of one item
+# on the same side of the train/test split).
 # Add more items to the lists and run again:  python tools/generate_training_data.py
 import csv, random, os
 random.seed(7)
@@ -18,14 +20,14 @@ rows = set()
 for cat, items in ITEMS.items():
     for item in items:
         item = item.strip()
-        rows.add((item, cat))
+        rows.add((item, cat, item))
         for _ in range(5):
-            rows.add(((random.choice(PRE) + item + random.choice(SUF)).strip(), cat))
+            rows.add(((random.choice(PRE) + item + random.choice(SUF)).strip(), cat, item))
 here = os.path.dirname(os.path.abspath(__file__))
 out = os.path.join(here, "..", "MLData", "expense_training.csv")
 with open(out, "w", newline="", encoding="utf-8") as f:
     w = csv.writer(f, quoting=csv.QUOTE_ALL)
-    w.writerow(["Note", "Category"])
+    w.writerow(["Note", "Category", "Item"])
     for r in sorted(rows):
         w.writerow(r)
 print(len(rows), "rows written to", out)

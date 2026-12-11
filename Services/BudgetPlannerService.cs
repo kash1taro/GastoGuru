@@ -8,7 +8,8 @@ namespace GastoGuru.Services;
 public class PlanLine
 {
     public string Kind { get; set; } = string.Empty;   // Essential, Planned need, Set aside, Goal, Savings, Flexible
-    public string Name { get; set; } = string.Empty;   // category or goal name
+    public string Name { get; set; } = string.Empty;   // what the user sees: category, need or goal name
+    public string Category { get; set; } = string.Empty; // the category whose monthly limit this line adds to
     public decimal Amount { get; set; }
     public string Reason { get; set; } = string.Empty;
     public bool IsCategoryLimit { get; set; }          // true = becomes a monthly limit on the Budgets page
@@ -45,7 +46,9 @@ public class BudgetPlannerService
     // Used only when there is no history yet (share of monthly income)
     private static readonly Dictionary<string, decimal> StarterShare = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["Food"] = 0.35m, ["Transport"] = 0.12m, ["Load/Internet"] = 0.04m
+        ["Food"] = 0.35m,
+        ["Transport"] = 0.12m,
+        ["Load/Internet"] = 0.04m
     };
 
     private const decimal SafetyBuffer = 1.10m;   // +10% on predicted essentials
@@ -134,7 +137,7 @@ public class BudgetPlannerService
                 continue;
             }
 
-            plan.Lines.Add(new PlanLine { Kind = "Essential", Name = name, Amount = RoundUp10(amount), Reason = reason, IsCategoryLimit = true });
+            plan.Lines.Add(new PlanLine { Kind = "Essential", Name = name, Category = name, Amount = RoundUp10(amount), Reason = reason, IsCategoryLimit = true });
         }
 
         // ---------- 2. Planned needs ----------
@@ -149,15 +152,21 @@ public class BudgetPlannerService
             {
                 plan.Lines.Add(new PlanLine
                 {
-                    Kind = "Planned need", Name = category, Amount = RoundUp10(ev.EstimatedAmount), IsCategoryLimit = true,
-                    Reason = $"{ev.Name} happens this month."
+                    Kind = "Planned need",
+                    Name = ev.Name,
+                    Category = category,
+                    Amount = RoundUp10(ev.EstimatedAmount),
+                    IsCategoryLimit = true,
+                    Reason = $"Due this month. Added to your {category} limit."
                 });
             }
             else if (monthsUntil <= 6)
             {
                 plan.Lines.Add(new PlanLine
                 {
-                    Kind = "Set aside", Name = ev.Name, Amount = RoundUp10(ev.EstimatedAmount / (monthsUntil + 1)),
+                    Kind = "Set aside",
+                    Name = ev.Name,
+                    Amount = RoundUp10(ev.EstimatedAmount / (monthsUntil + 1)),
                     Reason = $"PHP {ev.EstimatedAmount.ToString("N0", inv)} needed in {monthName}. Saving a little each month so it is ready."
                 });
             }
@@ -243,7 +252,10 @@ public class BudgetPlannerService
                     : g.PaymentType == "Installment" ? "saving for the down payment" : "saving to pay in cash";
                 plan.Lines.Add(new PlanLine
                 {
-                    Kind = "Goal", Name = g.Name, Amount = amount, GoalId = g.Id,
+                    Kind = "Goal",
+                    Name = g.Name,
+                    Amount = amount,
+                    GoalId = g.Id,
                     Reason = $"{PriorityText(g.Priority)} priority, {how}."
                 });
             }
@@ -273,7 +285,11 @@ public class BudgetPlannerService
             if (part <= 0) continue;
             plan.Lines.Add(new PlanLine
             {
-                Kind = "Flexible", Name = w, Amount = part, IsCategoryLimit = true,
+                Kind = "Flexible",
+                Name = w,
+                Category = w,
+                Amount = part,
+                IsCategoryLimit = true,
                 Reason = pastTotal > 0 ? "Split by how you usually spend on non-essentials." : "What is left after needs and goals."
             });
         }
@@ -286,7 +302,7 @@ public class BudgetPlannerService
     {
         return plan.Lines
             .Where(l => l.IsCategoryLimit)
-            .GroupBy(l => l.Name, StringComparer.OrdinalIgnoreCase)
+            .GroupBy(l => l.Category, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.Sum(l => l.Amount), StringComparer.OrdinalIgnoreCase);
     }
 

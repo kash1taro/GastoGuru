@@ -8,6 +8,7 @@ public class NoteRow
 {
     [LoadColumn(0)] public string Note { get; set; } = string.Empty;
     [LoadColumn(1)] public string Category { get; set; } = string.Empty;
+    [LoadColumn(2)] public string Item { get; set; } = string.Empty; // base item, only used for the split
 }
 
 public class NotePrediction
@@ -32,7 +33,7 @@ public class ExpenseCategoryModel
         _logger = logger;
     }
 
-    public double Accuracy { get; private set; }       // micro accuracy on the 20% test split
+    public double Accuracy { get; private set; }       // micro accuracy on 20% of items held out from training
     public double MacroAccuracy { get; private set; }
     public double LogLoss { get; private set; }
     public int TrainingRows { get; private set; }
@@ -60,8 +61,10 @@ public class ExpenseCategoryModel
             .Append(_ml.MulticlassClassification.Trainers.SdcaMaximumEntropy("Label", "Features"))
             .Append(_ml.Transforms.Conversion.MapKeyToValue("PredictedLabel"));
 
-        // 1. Evaluate on data the model has not seen
-        var split = _ml.Data.TrainTestSplit(data, testFraction: 0.2, seed: 7);
+        // 1. Evaluate on ITEMS the model has not seen. All variants of one item ("jeep", "paid jeep today")
+        //    stay on the same side, otherwise the test set would contain near-copies of training rows
+        //    and the accuracy would look better than it really is.
+        var split = _ml.Data.TrainTestSplit(data, testFraction: 0.2, samplingKeyColumnName: nameof(NoteRow.Item), seed: 7);
         var testModel = pipeline.Fit(split.TrainSet);
         var metrics = _ml.MulticlassClassification.Evaluate(testModel.Transform(split.TestSet));
         Accuracy = metrics.MicroAccuracy;

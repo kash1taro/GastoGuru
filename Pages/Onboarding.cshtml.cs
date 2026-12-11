@@ -51,6 +51,7 @@ public class OnboardingModel : PageModel
 
     public List<string> CategoryNames { get; set; } = new List<string>();
     public string? Error { get; set; }
+    public int ErrorStep { get; set; }   // which step to open again when there is an error
 
     public void OnGet()
     {
@@ -82,17 +83,75 @@ public class OnboardingModel : PageModel
         string userId = GetUserId();
         CategoryNames = _categories.GetNames(userId);
 
+        // ---------- Check everything before saving anything ----------
         if (Amount == null || Amount <= 0 || Amount > 1000000)
         {
-            return Fail("Enter how much you receive, between PHP 1 and PHP 1,000,000.");
+            return Fail("Enter how much you receive, between PHP 1 and PHP 1,000,000.", 0);
         }
         string frequency = AllowancePeriod.Normalize(Frequency);
+
         decimal savings = Math.Round(Savings ?? 0, 2);
         if (savings < 0 || savings > Amount)
         {
-            return Fail("Your savings goal must be between 0 and the amount you receive.");
+            return Fail("Your savings must be between PHP 0 and the amount you receive.", 1);
+        }
+        if ((DisplayName ?? string.Empty).Trim().Length > 60)
+        {
+            return Fail("Your name must be 60 characters or less.", 1);
         }
 
+        for (int i = 0; i < Goals.Count; i++)
+        {
+            GoalInput g = Goals[i];
+            string name = (g.Name ?? string.Empty).Trim();
+            if (name.Length == 0 && g.Price == null)
+            {
+                continue; // empty row, skipped on purpose
+            }
+
+            string label = name.Length > 0 ? name : "goal " + (i + 1);
+            if (name.Length == 0)
+            {
+                return Fail("Enter a name for goal " + (i + 1) + ", or clear its price.", 2);
+            }
+            if (name.Length > 60)
+            {
+                return Fail("The name of " + label + " must be 60 characters or less.", 2);
+            }
+            if (g.Price == null || g.Price <= 0 || g.Price > 100000000)
+            {
+                return Fail("Enter a price above PHP 0 for " + label + ".", 2);
+            }
+            if (g.PaymentType == "Installment")
+            {
+                if (g.DownPayment < 0 || g.DownPayment > g.Price)
+                {
+                    return Fail("The down payment for " + label + " must be between PHP 0 and its price.", 2);
+                }
+                if (g.Months != null && (g.Months < 1 || g.Months > 60))
+                {
+                    return Fail("Months to pay for " + label + " must be between 1 and 60.", 2);
+                }
+                if (g.Rate != null && (g.Rate < 0 || g.Rate > 100))
+                {
+                    return Fail("The interest for " + label + " must be between 0% and 100%.", 2);
+                }
+            }
+        }
+
+        foreach (NeedInput n in Needs.Where(n => n.Include))
+        {
+            if (n.Amount == null || n.Amount <= 0 || n.Amount > 10000000)
+            {
+                return Fail("Enter an amount above PHP 0 for " + n.Name + ", or uncheck it.", 3);
+            }
+            if (n.Month < 1 || n.Month > 12)
+            {
+                return Fail("Choose a month for " + n.Name + ".", 3);
+            }
+        }
+
+        // ---------- Save ----------
         UserProfile? profile = _db.UserProfiles.FirstOrDefault(p => p.UserId == userId);
         if (profile == null)
         {
@@ -101,7 +160,6 @@ public class OnboardingModel : PageModel
         }
 
         profile.DisplayName = (DisplayName ?? string.Empty).Trim();
-        if (profile.DisplayName.Length > 60) profile.DisplayName = profile.DisplayName[..60];
         profile.IncomeType = IncomeType == "Salary" ? "Salary" : "Allowance";
         profile.MonthlyAllowance = Math.Round(Amount.Value, 2);
         profile.SavingsGoal = savings;
@@ -112,22 +170,22 @@ public class OnboardingModel : PageModel
         foreach (GoalInput g in Goals)
         {
             string name = (g.Name ?? string.Empty).Trim();
-            if (name.Length == 0 || g.Price == null || g.Price <= 0) continue;
+            if (name.Length == 0 || g.Price == null) continue;
 
             Goal goal = new Goal
             {
                 UserId = userId,
-                Name = name.Length > 60 ? name[..60] : name,
+                Name = name,
                 Price = Math.Round(g.Price.Value, 2),
                 PaymentType = g.PaymentType == "Installment" ? "Installment" : "Cash",
-                DownPayment = Math.Clamp(g.DownPayment ?? 0, 0, g.Price.Value),
-                InstallmentMonths = Math.Clamp(g.Months ?? 12, 1, 60),
-                InterestRatePerYear = Math.Clamp(g.Rate ?? 0, 0, 100),
+                DownPayment = g.PaymentType == "Installment" ? Math.Round(g.DownPayment ?? 0, 2) : 0,
+                InstallmentMonths = g.PaymentType == "Installment" ? (g.Months ?? 12) : 12,
+                InterestRatePerYear = g.PaymentType == "Installment" ? Math.Round(g.Rate ?? 0, 2) : 0,
             };
             _db.Goals.Add(goal);
         }
 
-        foreach (NeedInput n in Needs.Where(n => n.Include && (n.Amount ?? 0) > 0))
+        foreach (NeedInput n in Needs.Where(n => n.Include))
         {
             string category = CategoryNames.FirstOrDefault(c => string.Equals(c, n.Category, StringComparison.OrdinalIgnoreCase)) ?? "Others";
             _db.PlannedEvents.Add(new PlannedEvent
@@ -135,7 +193,7 @@ public class OnboardingModel : PageModel
                 UserId = userId,
                 Name = n.Name.Length > 60 ? n.Name[..60] : n.Name,
                 CategoryName = category,
-                Month = Math.Clamp(n.Month, 1, 12),
+                Month = n.Month,
                 EstimatedAmount = Math.Round(n.Amount!.Value, 2)
             });
         }
@@ -158,9 +216,10 @@ public class OnboardingModel : PageModel
         return RedirectToPage("/Index");
     }
 
-    private IActionResult Fail(string message)
+    private IActionResult Fail(string message, int step)
     {
         Error = message;
+        ErrorStep = step;
         while (Goals.Count < 3) Goals.Add(new GoalInput());
         return Page();
     }

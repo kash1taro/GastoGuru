@@ -1,106 +1,140 @@
-@page
-@model GastoGuru.Pages.GoalsModel
-@{
-    ViewData["Title"] = "Goals";
-}
+using System.Security.Claims;
+using GastoGuru.Data;
+using GastoGuru.Models;
+using GastoGuru.Services;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.EntityFrameworkCore;
 
-<div class="dash-head">
-    <h1 class="page-title">Goals</h1>
-    <p class="page-sub">See when you can buy it, in straight cash or by installment.</p>
-</div>
+namespace GastoGuru.Pages;
 
-@if (!string.IsNullOrEmpty(Model.SuccessMessage)) { <div class="notice-ok"><i class="bi bi-check-circle-fill"></i> @Model.SuccessMessage</div> }
-@if (!string.IsNullOrEmpty(Model.ErrorMessage)) { <div class="notice-err"><i class="bi bi-exclamation-circle-fill"></i> @Model.ErrorMessage</div> }
-@if (Model.Shortfall > 0)
+[Authorize]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+public class GoalsModel : PageModel
 {
-    <div class="budget-alert budget-warn"><span>Your needs are bigger than your income this month, so goals get nothing for now. Check your <a asp-page="/Plan">Smart budget</a>.</span></div>
-}
+private readonly AppDbContext _db;
+private readonly BudgetPlannerService _planner;
 
-@if (Model.Items.Count == 0)
+public GoalsModel(AppDbContext db, BudgetPlannerService planner)
 {
-    <p class="empty-state">No goals yet. Add one below.</p>
+_db = db;
+_planner = planner;
 }
 
-<div class="goal-list">
-@foreach (var item in Model.Items)
+public class GoalView
 {
-    var g = item.Goal;
-    var p = item.Projection;
-    int pct = g.Price > 0 ? (int)Math.Min(100, g.SavedSoFar / g.Price * 100) : 0;
-    bool isInstall = g.PaymentType == "Installment";
-
-    <article class="goal">
-        <header class="goal-top">
-            <div>
-                <h2>@g.Name</h2>
-                <p>PHP @g.Price.ToString("N0"), saved PHP @g.SavedSoFar.ToString("N0")</p>
-            </div>
-            <span class="goal-month">@(item.Monthly > 0 ? "PHP " + item.Monthly.ToString("N0") + " / month" : "No budget yet")</span>
-        </header>
-        <div class="bar"><div class="bar-fill" style="width:@(pct)%"></div></div>
-
-        <div class="goal-compare">
-            <div class="@(isInstall ? "goal-opt" : "goal-opt is-picked")">
-                <h3>Straight cash</h3>
-                @if (p.CashDate.HasValue)
-                {
-                    <p class="goal-when">@(p.CashMonths == 0 ? "Ready now" : p.CashDate.Value.ToString("MMMM yyyy"))</p>
-                    <p>@p.CashMonths month(s) of saving. You pay exactly PHP @g.Price.ToString("N0").</p>
-                }
-                else { <p>Set an income to see the date.</p> }
-            </div>
-            <div class="@(isInstall ? "goal-opt is-picked" : "goal-opt")">
-                <h3>Installment, @g.InstallmentMonths months</h3>
-                @if (p.PaidOffDate.HasValue)
-                {
-                    <p class="goal-when">Take it home @(p.MonthsToDownPayment == 0 ? "now" : "in " + p.MonthsToDownPayment + " month(s)")</p>
-                    <p>Down PHP @g.DownPayment.ToString("N0"), then PHP @p.MonthlyPayment.ToString("N0") a month until @p.PaidOffDate.Value.ToString("MMM yyyy"). Total PHP @p.TotalCost.ToString("N0")@(p.ExtraCost > 0 ? " (PHP " + p.ExtraCost.ToString("N0") + " interest)" : "").</p>
-                    @if (!p.CanAffordMonthly)
-                    {
-                        <p class="goal-warn"><i class="bi bi-exclamation-triangle-fill"></i> The monthly payment is more than what your budget can give this goal.</p>
-                    }
-                }
-                else { <p>Set an income to see the date.</p> }
-            </div>
-        </div>
-
-        <footer class="goal-actions">
-            <form method="post" asp-page-handler="Save" class="goal-save">
-                <input type="hidden" name="id" value="@g.Id" />
-                <input type="number" name="amount" step="0.01" class="form-control" placeholder="Add savings" aria-label="Amount to add to @g.Name" />
-                <button type="submit" class="btn btn-primary btn-sm">Add</button>
-            </form>
-            <form method="post" asp-page-handler="Switch">
-                <input type="hidden" name="id" value="@g.Id" />
-                <button type="submit" class="btn btn-soft btn-sm">Use @(isInstall ? "cash" : "installment")</button>
-            </form>
-            <form method="post" asp-page-handler="Delete" data-confirm="Delete the goal @g.Name?">
-                <input type="hidden" name="id" value="@g.Id" />
-                <button type="submit" class="icon-btn icon-danger" title="Delete"><i class="bi bi-trash3-fill"></i></button>
-            </form>
-        </footer>
-    </article>
+public Goal Goal { get; set; } = new Goal();
+public decimal Monthly { get; set; }
+public GoalProjection Projection { get; set; } = new GoalProjection();
 }
-</div>
 
-<section class="app-card mt-4">
-    <h2 class="card-title-sm">Add a goal</h2>
-    <form method="post" asp-page-handler="Add">
-        <div class="row g-3">
-            <div class="col-12 col-md-4"><label class="form-label" for="gName">Goal</label><input id="gName" name="name" class="form-control" maxlength="60" placeholder="e.g. Laptop" required /></div>
-            <div class="col-6 col-md-3"><label class="form-label" for="gPrice">Price (PHP)</label><input id="gPrice" name="price" type="number" min="1" step="0.01" class="form-control" required /></div>
-            <div class="col-6 col-md-3">
-                <label class="form-label" for="gPay">Payment</label>
-                <select id="gPay" name="paymentType" class="form-select"><option value="Cash">Straight cash</option><option value="Installment">Installment</option></select>
-            </div>
-            <div class="col-12 col-md-2">
-                <label class="form-label" for="gPrio">Priority</label>
-                <select id="gPrio" name="priority" class="form-select"><option value="1">High</option><option value="2" selected>Normal</option><option value="3">Low</option></select>
-            </div>
-            <div class="col-4"><label class="form-label" for="gDown">Down payment</label><input id="gDown" name="downPayment" type="number" min="0" step="0.01" class="form-control" placeholder="0" /></div>
-            <div class="col-4"><label class="form-label" for="gMonths">Months to pay</label><input id="gMonths" name="months" type="number" min="1" max="60" class="form-control" placeholder="12" /></div>
-            <div class="col-4"><label class="form-label" for="gRate">Interest % a year</label><input id="gRate" name="rate" type="number" min="0" max="100" step="0.01" class="form-control" placeholder="0" /></div>
-        </div>
-        <button type="submit" class="btn btn-primary mt-3"><i class="bi bi-plus-lg"></i> Add goal</button>
-    </form>
-</section>
+[TempData] public string? SuccessMessage { get; set; }
+[TempData] public string? ErrorMessage { get; set; }
+
+public List<GoalView>
+Items { get; set; } = new List<GoalView>
+();
+public decimal MonthlyIncome { get; set; }
+public decimal Shortfall { get; set; }
+
+public async Task OnGetAsync(CancellationToken ct)
+{
+string userId = GetUserId();
+BudgetPlan plan = await _planner.BuildAsync(userId, ct);
+MonthlyIncome = plan.MonthlyIncome;
+Shortfall = plan.Shortfall;
+
+var goals = await _db.Goals.Where(g => g.UserId == userId).OrderBy(g => g.Priority).ThenBy(g => g.Id).ToListAsync(ct);
+foreach (Goal g in goals)
+{
+decimal monthly = plan.GoalAmount(g.Id);
+Items.Add(new GoalView { Goal = g, Monthly = monthly, Projection = GoalPlanner.Project(g, monthly, DateTime.Today) });
+}
+}
+
+public IActionResult OnPostAdd(string? name, decimal? price, string? paymentType, decimal? downPayment, int? months, decimal? rate, int? priority)
+{
+string clean = (name ?? string.Empty).Trim();
+if (clean.Length == 0 || clean.Length > 60 || price == null || price <= 0 || price > 100000000)
+{
+ErrorMessage = "Enter a goal name (up to 60 characters) and a price greater than 0.";
+return RedirectToPage();
+}
+if (paymentType == "Installment")
+{
+if (downPayment < 0 || downPayment > price)
+{
+ErrorMessage = "The down payment must be between PHP 0 and the price.";
+return RedirectToPage();
+}
+if (months != null && (months < 1 || months > 60))
+{
+ErrorMessage = "Months to pay must be between 1 and 60.";
+return RedirectToPage();
+}
+if (rate != null && (rate < 0 || rate > 100))
+{
+ErrorMessage = "The interest must be between 0% and 100%.";
+return RedirectToPage();
+}
+}
+
+_db.Goals.Add(new Goal
+{
+UserId = GetUserId(),
+Name = clean,
+Price = Math.Round(price.Value, 2),
+PaymentType = paymentType == "Installment" ? "Installment" : "Cash",
+DownPayment = paymentType == "Installment" ? Math.Round(downPayment ?? 0, 2) : 0,
+InstallmentMonths = paymentType == "Installment" ? (months ?? 12) : 12,
+InterestRatePerYear = paymentType == "Installment" ? Math.Round(rate ?? 0, 2) : 0,
+Priority = Math.Clamp(priority ?? 2, 1, 3)
+});
+_db.SaveChanges();
+SuccessMessage = "Goal \"" + clean + "\" added.";
+return RedirectToPage();
+}
+
+public IActionResult OnPostSave(int id, decimal? amount)
+{
+Goal? goal = FindMyGoal(id);
+if (goal == null) return NotFound();
+if (amount == null || amount == 0 || Math.Abs(amount.Value) > 100000000)
+{
+ErrorMessage = "Enter an amount to add (use a negative number to take money out).";
+return RedirectToPage();
+}
+goal.SavedSoFar = Math.Max(0, goal.SavedSoFar + Math.Round(amount.Value, 2));
+_db.SaveChanges();
+SuccessMessage = "Saved amount for " + goal.Name + " updated.";
+return RedirectToPage();
+}
+
+public IActionResult OnPostSwitch(int id)
+{
+Goal? goal = FindMyGoal(id);
+if (goal == null) return NotFound();
+goal.PaymentType = goal.PaymentType == "Installment" ? "Cash" : "Installment";
+_db.SaveChanges();
+return RedirectToPage();
+}
+
+public IActionResult OnPostDelete(int id)
+{
+Goal? goal = FindMyGoal(id);
+if (goal == null) return NotFound();
+_db.Goals.Remove(goal);
+_db.SaveChanges();
+SuccessMessage = "Goal deleted.";
+return RedirectToPage();
+}
+
+private Goal? FindMyGoal(int id)
+{
+string userId = GetUserId();
+return _db.Goals.FirstOrDefault(g => g.Id == id && g.UserId == userId);
+}
+
+private string GetUserId() => User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
+}

@@ -7,8 +7,12 @@
     string[] kinds = { "Essential", "Planned need", "Set aside", "Savings", "Goal", "Flexible" };
     var kindText = new Dictionary<string, string>
     {
-        ["Essential"] = "Everyday needs", ["Planned need"] = "Needs this month", ["Set aside"] = "Saving ahead for needs",
-        ["Savings"] = "Savings", ["Goal"] = "Goals", ["Flexible"] = "Free to spend"
+        ["Essential"] = "Everyday needs",
+        ["Planned need"] = "Needs this month",
+        ["Set aside"] = "Saving ahead for needs",
+        ["Savings"] = "Savings",
+        ["Goal"] = "Goals",
+        ["Flexible"] = "Free to spend"
     };
     decimal used = plan.Lines.Sum(l => l.Amount);
 }
@@ -18,10 +22,22 @@
     <p class="page-sub">Built from your spending history, your yearly needs and your goals.</p>
 </div>
 
-@if (Model.Welcome) { <div class="notice-ok"><i class="bi bi-stars"></i> Your setup is saved. Here’s your first plan.</div> }
-@if (!string.IsNullOrEmpty(Model.SuccessMessage)) { <div class="notice-ok"><i class="bi bi-check-circle-fill"></i> @Model.SuccessMessage</div> }
-@if (!string.IsNullOrEmpty(Model.ErrorMessage)) { <div class="notice-err"><i class="bi bi-exclamation-circle-fill"></i> @Model.ErrorMessage</div> }
-@foreach (string note in plan.Notes) { <div class="budget-alert budget-warn"><span>@note</span></div> }
+@if (Model.Welcome)
+{
+    <div class="notice-ok"><i class="bi bi-stars"></i> Your setup is saved. Here’s your first plan.</div>
+}
+@if (!string.IsNullOrEmpty(Model.SuccessMessage))
+{
+    <div class="notice-ok"><i class="bi bi-check-circle-fill"></i> @Model.SuccessMessage</div>
+}
+@if (!string.IsNullOrEmpty(Model.ErrorMessage))
+{
+    <div class="notice-err"><i class="bi bi-exclamation-circle-fill"></i> @Model.ErrorMessage</div>
+}
+@foreach (string note in plan.Notes)
+{
+    <div class="budget-alert budget-warn"><span>@note</span></div>
+}
 
 @if (plan.HasIncome)
 {
@@ -98,15 +114,21 @@ else
     </ul>
 
     <form method="post" asp-page-handler="AddEvent" class="row g-2 mt-2">
-        <div class="col-12 col-md-4"><input name="name" class="form-control" maxlength="60" placeholder="e.g. Thesis printing" aria-label="Need" required /></div>
+        <div class="col-12 col-md-3"><input name="name" class="form-control" maxlength="60" placeholder="e.g. Thesis printing" aria-label="Need" required /></div>
         <div class="col-6 col-md-3">
             <select name="category" class="form-select" aria-label="Category">
-                @foreach (string c in Model.CategoryNames) { <option value="@c">@c</option> }
+                @foreach (string c in Model.CategoryNames)
+                {
+                    <option value="@c">@c</option>
+                }
             </select>
         </div>
-        <div class="col-6 col-md-2">
+        <div class="col-6 col-md-3">
             <select name="month" class="form-select" aria-label="Month">
-                @for (int m = 1; m <= 12; m++) { <option value="@m">@months[m - 1]</option> }
+                @for (int m = 1; m <= 12; m++)
+                {
+                    <option value="@m">@months[m - 1]</option>
+                }
             </select>
         </div>
         <div class="col-8 col-md-2"><input name="amount" type="number" min="1" step="0.01" class="form-control" placeholder="PHP" aria-label="Amount" required /></div>
@@ -118,7 +140,7 @@ else
     <h2>How the plan is made</h2>
     <p>
         Expense notes are sorted by a text classifier trained with ML.NET on @Model.ModelRows labelled Filipino student expenses
-        (test accuracy @Model.ModelAccuracy.ToString("P1")). Food, transport and other everyday spending are predicted with an
+        (@Model.ModelAccuracy.ToString("P1") accuracy on items it never saw during training). Food, transport and other everyday spending are predicted with an
         SSA time-series model fitted to your last 90 days. Yearly needs are saved for ahead of time, and what is left is shared
         between your goals (by priority) and free spending. No generative AI is used.
     </p>
