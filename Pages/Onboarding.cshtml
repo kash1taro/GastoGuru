@@ -1,0 +1,194 @@
+@page
+@model GastoGuru.Pages.OnboardingModel
+@{
+    ViewData["Title"] = "Set up GastoGuru";
+    string[] months = System.Globalization.CultureInfo.InvariantCulture.DateTimeFormat.MonthNames.Take(12).ToArray();
+    string[] weekDays = { "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday" };
+}
+
+<div class="ob">
+    <header class="ob-head">
+        <h1>Let’s set up your budget</h1>
+        <p>Four quick steps. You can change everything later on your Profile, Goals and Smart budget pages.</p>
+        <ol class="ob-steps" aria-label="Progress">
+            <li class="is-on">Income</li><li>Savings</li><li>Goals</li><li>Needs</li>
+        </ol>
+    </header>
+
+    @if (!string.IsNullOrEmpty(Model.Error))
+    {
+        <div class="notice-err"><i class="bi bi-exclamation-triangle-fill"></i> @Model.Error</div>
+    }
+
+    <form method="post" id="obForm" novalidate>
+        <!-- Step 1 -->
+        <section class="ob-panel" data-step="0">
+            <h2>Where does your money come from?</h2>
+            <div class="ob-choice">
+                <label><input type="radio" asp-for="IncomeType" value="Allowance" /> <span><i class="bi bi-backpack-fill"></i> Allowance from family</span></label>
+                <label><input type="radio" asp-for="IncomeType" value="Salary" /> <span><i class="bi bi-briefcase-fill"></i> Salary or part-time pay</span></label>
+            </div>
+
+            <div class="row g-3">
+                <div class="col-12 col-md-6">
+                    <label class="form-label" for="Amount">How much do you get each time? (PHP)</label>
+                    <input asp-for="Amount" type="number" min="1" step="0.01" class="form-control" placeholder="e.g. 3000" required />
+                </div>
+                <div class="col-12 col-md-6">
+                    <label class="form-label" for="Frequency">How often?</label>
+                    <select asp-for="Frequency" class="form-select">
+                        <option value="Daily">Every day</option>
+                        <option value="Weekly">Every week</option>
+                        <option value="SemiMonth">Twice a month (kinsenas)</option>
+                        <option value="Monthly">Once a month</option>
+                    </select>
+                </div>
+                <div class="col-12 col-md-6" id="obMonthDay">
+                    <label class="form-label" for="DayOfMonth">Day you receive it</label>
+                    <select asp-for="DayOfMonth" class="form-select">
+                        @for (int d = 1; d <= 28; d++) { <option value="@d">@d</option> }
+                    </select>
+                </div>
+                <div class="col-12 col-md-6" id="obWeekDay">
+                    <label class="form-label" for="DayOfWeek">Day you receive it</label>
+                    <select asp-for="DayOfWeek" class="form-select">
+                        @for (int w = 0; w < 7; w++) { <option value="@w">@weekDays[w]</option> }
+                    </select>
+                </div>
+            </div>
+            <p class="ob-total">That’s about <strong id="obMonthly">PHP 0</strong> a month.</p>
+        </section>
+
+        <!-- Step 2 -->
+        <section class="ob-panel" data-step="1" hidden>
+            <h2>A bit about you</h2>
+            <div class="row g-3">
+                <div class="col-12 col-md-6">
+                    <label class="form-label" for="DisplayName">What should we call you?</label>
+                    <input asp-for="DisplayName" class="form-control" maxlength="60" placeholder="Optional" />
+                </div>
+                <div class="col-12 col-md-6">
+                    <label class="form-label" for="Savings">Amount to save every payout (PHP)</label>
+                    <input asp-for="Savings" type="number" min="0" step="0.01" class="form-control" placeholder="Optional, e.g. 200" />
+                </div>
+            </div>
+        </section>
+
+        <!-- Step 3 -->
+        <section class="ob-panel" data-step="2" hidden>
+            <h2>What are you saving up for?</h2>
+            <p class="ob-hint">A laptop, a phone, a motorbike? Add up to three. Leave a row empty to skip it.</p>
+            @for (int i = 0; i < Model.Goals.Count; i++)
+            {
+                <div class="ob-goal">
+                    <div class="row g-2">
+                        <div class="col-12 col-md-5">
+                            <label class="form-label" for="Goals_@(i)__Name">Goal</label>
+                            <input asp-for="Goals[i].Name" class="form-control" placeholder="@(i == 0 ? "e.g. Laptop" : "Optional")" maxlength="60" />
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="form-label" for="Goals_@(i)__Price">Price (PHP)</label>
+                            <input asp-for="Goals[i].Price" type="number" min="1" step="0.01" class="form-control" />
+                        </div>
+                        <div class="col-6 col-md-4">
+                            <label class="form-label" for="Goals_@(i)__PaymentType">How will you pay?</label>
+                            <select asp-for="Goals[i].PaymentType" class="form-select ob-pay">
+                                <option value="Cash">Straight cash</option>
+                                <option value="Installment">Installment</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="row g-2 ob-install" hidden>
+                        <div class="col-4">
+                            <label class="form-label" for="Goals_@(i)__DownPayment">Down payment</label>
+                            <input asp-for="Goals[i].DownPayment" type="number" min="0" step="0.01" class="form-control" />
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label" for="Goals_@(i)__Months">Months to pay</label>
+                            <input asp-for="Goals[i].Months" type="number" min="1" max="60" class="form-control" placeholder="12" />
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label" for="Goals_@(i)__Rate">Interest % a year</label>
+                            <input asp-for="Goals[i].Rate" type="number" min="0" max="100" step="0.01" class="form-control" placeholder="0" />
+                        </div>
+                    </div>
+                </div>
+            }
+        </section>
+
+        <!-- Step 4 -->
+        <section class="ob-panel" data-step="3" hidden>
+            <h2>Needs that come back every year</h2>
+            <p class="ob-hint">The planner saves for these ahead of time so they don’t eat your daily budget.</p>
+            @for (int i = 0; i < Model.Needs.Count; i++)
+            {
+                <div class="ob-need">
+                    <label class="ob-need-name">
+                        <input asp-for="Needs[i].Include" class="form-check-input" />
+                        <span>@Model.Needs[i].Name</span>
+                    </label>
+                    <input type="hidden" asp-for="Needs[i].Name" />
+                    <input type="hidden" asp-for="Needs[i].Category" />
+                    <select asp-for="Needs[i].Month" class="form-select" aria-label="Month">
+                        @for (int m = 1; m <= 12; m++) { <option value="@m">@months[m - 1]</option> }
+                    </select>
+                    <input asp-for="Needs[i].Amount" type="number" min="0" step="0.01" class="form-control" aria-label="Amount in PHP" />
+                </div>
+            }
+        </section>
+
+        <div class="ob-nav">
+            <button type="button" class="btn btn-soft" id="obBack" hidden>Back</button>
+            <button type="button" class="btn btn-primary" id="obNext">Next</button>
+            <button type="submit" class="btn btn-primary" id="obFinish" hidden><i class="bi bi-stars"></i> Build my budget</button>
+        </div>
+    </form>
+
+    <form method="post" asp-page-handler="Skip" class="ob-skip">
+        <button type="submit" class="bp-link">Skip for now</button>
+    </form>
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    var panels = document.querySelectorAll(".ob-panel");
+    var dots = document.querySelectorAll(".ob-steps li");
+    var back = document.getElementById("obBack"), next = document.getElementById("obNext"), finish = document.getElementById("obFinish");
+    var step = 0;
+
+    function show(i) {
+        step = i;
+        panels.forEach(function (p, n) { p.hidden = n !== i; });
+        dots.forEach(function (d, n) { d.classList.toggle("is-on", n <= i); });
+        back.hidden = i === 0;
+        next.hidden = i === panels.length - 1;
+        finish.hidden = i !== panels.length - 1;
+        var h = panels[i].querySelector("h2"); if (h) { h.setAttribute("tabindex", "-1"); h.focus(); }
+    }
+    next.addEventListener("click", function () {
+        var amount = document.getElementById("Amount");
+        if (step === 0 && !(parseFloat(amount.value) > 0)) { amount.focus(); amount.classList.add("is-invalid"); return; }
+        amount.classList.remove("is-invalid");
+        show(step + 1);
+    });
+    back.addEventListener("click", function () { show(step - 1); });
+
+    var freq = document.getElementById("Frequency"), amt = document.getElementById("Amount");
+    function updateIncome() {
+        var f = freq.value, a = parseFloat(amt.value) || 0;
+        var m = f === "Daily" ? a * 30 : f === "Weekly" ? a * 52 / 12 : f === "SemiMonth" ? a * 2 : a;
+        document.getElementById("obMonthly").textContent = "PHP " + m.toLocaleString("en-PH", { maximumFractionDigits: 0 });
+        document.getElementById("obMonthDay").hidden = f !== "Monthly";
+        document.getElementById("obWeekDay").hidden = f !== "Weekly";
+    }
+    freq.addEventListener("change", updateIncome); amt.addEventListener("input", updateIncome); updateIncome();
+
+    document.querySelectorAll(".ob-goal").forEach(function (g) {
+        var sel = g.querySelector(".ob-pay"), box = g.querySelector(".ob-install");
+        function sync() { box.hidden = sel.value !== "Installment"; }
+        sel.addEventListener("change", sync); sync();
+    });
+})();
+</script>
+}

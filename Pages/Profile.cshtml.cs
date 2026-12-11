@@ -106,7 +106,7 @@ public class ProfileModel : PageModel
             return GoTo("", "allowance");
         }
 
-        if (frequency != "Daily" && frequency != "Weekly" && frequency != "Monthly")
+        if (frequency != "Daily" && frequency != "Weekly" && frequency != AllowancePeriod.SemiMonth && frequency != "Monthly")
         {
             ErrorMessage = "Choose Daily, Weekly or Monthly.";
             return GoTo("", "allowance");

@@ -1,0 +1,125 @@
+@page
+@model GastoGuru.Pages.PlanModel
+@{
+    ViewData["Title"] = "Smart budget";
+    var plan = Model.Plan;
+    string[] months = System.Globalization.CultureInfo.InvariantCulture.DateTimeFormat.MonthNames.Take(12).ToArray();
+    string[] kinds = { "Essential", "Planned need", "Set aside", "Savings", "Goal", "Flexible" };
+    var kindText = new Dictionary<string, string>
+    {
+        ["Essential"] = "Everyday needs", ["Planned need"] = "Needs this month", ["Set aside"] = "Saving ahead for needs",
+        ["Savings"] = "Savings", ["Goal"] = "Goals", ["Flexible"] = "Free to spend"
+    };
+    decimal used = plan.Lines.Sum(l => l.Amount);
+}
+
+<div class="dash-head">
+    <h1 class="page-title">Smart budget for @plan.Month.ToString("MMMM yyyy")</h1>
+    <p class="page-sub">Built from your spending history, your yearly needs and your goals.</p>
+</div>
+
+@if (Model.Welcome) { <div class="notice-ok"><i class="bi bi-stars"></i> Your setup is saved. Here’s your first plan.</div> }
+@if (!string.IsNullOrEmpty(Model.SuccessMessage)) { <div class="notice-ok"><i class="bi bi-check-circle-fill"></i> @Model.SuccessMessage</div> }
+@if (!string.IsNullOrEmpty(Model.ErrorMessage)) { <div class="notice-err"><i class="bi bi-exclamation-circle-fill"></i> @Model.ErrorMessage</div> }
+@foreach (string note in plan.Notes) { <div class="budget-alert budget-warn"><span>@note</span></div> }
+
+@if (plan.HasIncome)
+{
+    <section class="plan-sum">
+        <div><span>@plan.IncomeType a month</span><strong>PHP @plan.MonthlyIncome.ToString("N0")</strong><small>@plan.FrequencyLabel</small></div>
+        <div><span>Planned</span><strong>PHP @used.ToString("N0")</strong><small>@(plan.MonthlyIncome > 0 ? (used / plan.MonthlyIncome * 100).ToString("N0") : "0")% of income</small></div>
+        <form method="post" asp-page-handler="Apply" data-confirm="Replace your current monthly limits with this plan?">
+            <button type="submit" class="btn btn-primary"><i class="bi bi-check2-all"></i> Use as my monthly limits</button>
+        </form>
+    </section>
+
+    <div class="plan-stack" role="img" aria-label="How your income is split">
+        @foreach (string k in kinds)
+        {
+            decimal t = plan.Total(k);
+            if (t <= 0) continue;
+            <span class="ps-@(k.Replace(" ", "-").ToLower())" style="flex:@(t.ToString(System.Globalization.CultureInfo.InvariantCulture))" title="@kindText[k]: PHP @t.ToString("N0")"></span>
+        }
+    </div>
+}
+else
+{
+    <p class="empty-state">Set your allowance or salary to get a plan. <a asp-page="/Onboarding">Start setup</a></p>
+}
+
+@foreach (string k in kinds)
+{
+    var lines = plan.Lines.Where(l => l.Kind == k).ToList();
+    if (lines.Count == 0) continue;
+    <section class="plan-group">
+        <h2><i class="dot ps-@(k.Replace(" ", "-").ToLower())"></i>@kindText[k]<span>PHP @lines.Sum(l => l.Amount).ToString("N0")</span></h2>
+        <ul>
+            @foreach (var line in lines)
+            {
+                <li><div><strong>@line.Name</strong><small>@line.Reason</small></div><span>PHP @line.Amount.ToString("N0")</span></li>
+            }
+        </ul>
+    </section>
+}
+
+<section class="app-card mt-4" id="needs">
+    <h2 class="card-title-sm">Yearly needs</h2>
+    <p class="text-muted small">The plan saves for these months ahead. Example: school supplies every August.</p>
+
+    @if (plan.Suggestions.Count > 0)
+    {
+        <div class="plan-suggest">
+            <strong>Found in your past spending:</strong>
+            @foreach (var s in plan.Suggestions.Take(3))
+            {
+                <form method="post" asp-page-handler="AddEvent">
+                    <input type="hidden" name="name" value="@s.Category in @months[s.Month - 1]" />
+                    <input type="hidden" name="category" value="@s.Category" />
+                    <input type="hidden" name="month" value="@s.Month" />
+                    <input type="hidden" name="amount" value="@s.Typical.ToString(System.Globalization.CultureInfo.InvariantCulture)" />
+                    <span>You spent about PHP @s.Typical.ToString("N0") on @s.Category in @months[s.Month - 1].</span>
+                    <button type="submit" class="btn btn-soft btn-sm">Plan for it yearly</button>
+                </form>
+            }
+        </div>
+    }
+
+    <ul class="mc-list">
+        @foreach (var ev in Model.Events)
+        {
+            <li class="mc-row">
+                <div><strong>@ev.Name</strong><small class="d-block text-muted">@months[ev.Month - 1], @ev.CategoryName, PHP @ev.EstimatedAmount.ToString("N0")</small></div>
+                <form method="post" asp-page-handler="DeleteEvent" data-confirm="Remove @ev.Name?">
+                    <input type="hidden" name="id" value="@ev.Id" />
+                    <button type="submit" class="icon-btn icon-danger" title="Remove"><i class="bi bi-trash3-fill"></i></button>
+                </form>
+            </li>
+        }
+    </ul>
+
+    <form method="post" asp-page-handler="AddEvent" class="row g-2 mt-2">
+        <div class="col-12 col-md-4"><input name="name" class="form-control" maxlength="60" placeholder="e.g. Thesis printing" aria-label="Need" required /></div>
+        <div class="col-6 col-md-3">
+            <select name="category" class="form-select" aria-label="Category">
+                @foreach (string c in Model.CategoryNames) { <option value="@c">@c</option> }
+            </select>
+        </div>
+        <div class="col-6 col-md-2">
+            <select name="month" class="form-select" aria-label="Month">
+                @for (int m = 1; m <= 12; m++) { <option value="@m">@months[m - 1]</option> }
+            </select>
+        </div>
+        <div class="col-8 col-md-2"><input name="amount" type="number" min="1" step="0.01" class="form-control" placeholder="PHP" aria-label="Amount" required /></div>
+        <div class="col-4 col-md-1 d-grid"><button type="submit" class="btn btn-primary">Add</button></div>
+    </form>
+</section>
+
+<section class="model-card mt-4">
+    <h2>How the plan is made</h2>
+    <p>
+        Expense notes are sorted by a text classifier trained with ML.NET on @Model.ModelRows labelled Filipino student expenses
+        (test accuracy @Model.ModelAccuracy.ToString("P1")). Food, transport and other everyday spending are predicted with an
+        SSA time-series model fitted to your last 90 days. Yearly needs are saved for ahead of time, and what is left is shared
+        between your goals (by priority) and free spending. No generative AI is used.
+    </p>
+</section>

@@ -2,6 +2,7 @@
 @model IndexModel
 @{
     ViewData["Title"] = "Home";
+    ViewData["Landing"] = User.Identity?.IsAuthenticated != true;
 }
 
 @if (User.Identity?.IsAuthenticated == true)
@@ -21,6 +22,17 @@
     @await Component.InvokeAsync("DashboardSummary")
     @await Component.InvokeAsync("BudgetAlerts")
     @await Component.InvokeAsync("SpendingProjection")
+
+    <div class="link-row mb-4">
+        <a asp-page="/Plan" class="link-card">
+            <span class="sec-icon sec-teal"><i class="bi bi-stars"></i></span>
+            <span><strong>Smart budget</strong><small>Your plan for this month</small></span>
+        </a>
+        <a asp-page="/Goals" class="link-card">
+            <span class="sec-icon sec-amber"><i class="bi bi-flag-fill"></i></span>
+            <span><strong>Goals</strong><small>When you can buy it</small></span>
+        </a>
+    </div>
 
     <div class="app-card mb-4">
         <h2 class="card-title-sm">Add an expense</h2>
@@ -97,37 +109,92 @@
 }
 else
 {
-    <section class="hero">
-        <span class="hero-badge">Student budget tracker</span>
-        <h1 class="hero-title">Know where your <span>allowance</span> goes.</h1>
-        <p class="hero-text">
-            GastoGuru sorts your expenses for you and gives simple tips, so your money lasts until the end of the month.
-        </p>
-        <div class="hero-actions">
-            <a class="btn btn-primary btn-lg" asp-area="Identity" asp-page="/Account/Register">Get started</a>
-            <a class="btn btn-soft btn-lg" asp-area="Identity" asp-page="/Account/Login">Log in</a>
-        </div>
-    </section>
+    <div class="lp">
+        <section class="lp-hero">
+            <div class="lp-copy">
+                <h1>Make your allowance last, and still save for the laptop.</h1>
+                <p>GastoGuru sorts what you spend, sees the big expenses coming, and builds a monthly budget around the things you want to buy.</p>
+                <div class="lp-cta">
+                    <a class="btn lp-btn-main" asp-area="Identity" asp-page="/Account/Register">Create a free account</a>
+                    <form method="post" asp-area="Identity" asp-page="/Account/Login" asp-page-handler="Guest">
+                        <button type="submit" class="btn lp-btn-ghost">Try it as a guest</button>
+                    </form>
+                </div>
+                <p class="lp-login">Have an account? <a asp-area="Identity" asp-page="/Account/Login">Log in</a></p>
+            </div>
 
-    <section class="feature-grid">
-        <div class="feature">
-            <div class="feature-icon">1</div>
-            <h3>Log in seconds</h3>
-            <p>Type a short note like &ldquo;Jollibee lunch 120&rdquo; and you&rsquo;re done.</p>
-        </div>
-        <div class="feature">
-            <div class="feature-icon">2</div>
-            <h3>Sorted by AI</h3>
-            <p>Food, transport, load and more are categorized automatically.</p>
-        </div>
-        <div class="feature">
-            <div class="feature-icon">3</div>
-            <h3>See your habits</h3>
-            <p>Charts and weekly tips show where you can save.</p>
-        </div>
-    </section>
+            <div class="receipt" aria-labelledby="rcTitle">
+                <h2 id="rcTitle">When can I buy it?</h2>
+                <label for="rcIncome">My allowance or salary a month</label>
+                <div class="rc-field"><span>PHP</span><input id="rcIncome" type="number" min="0" value="6000" inputmode="decimal" /></div>
+                <label for="rcPrice">The thing I want</label>
+                <div class="rc-field"><span>PHP</span><input id="rcPrice" type="number" min="0" value="28000" inputmode="decimal" /></div>
+                <label for="rcShare">Part I can save: <output id="rcShareOut">15%</output></label>
+                <input id="rcShare" type="range" min="5" max="40" value="15" />
+                <div class="rc-line"><span>Straight cash</span><strong id="rcCash">by Oct 2027</strong></div>
+                <div class="rc-line"><span>12-month installment</span><strong id="rcInst">PHP 2,333 a month</strong></div>
+                <p class="rc-note" id="rcNote">Your monthly saving covers the installment.</p>
+            </div>
+        </section>
+
+        <section class="lp-steps" aria-labelledby="stepsTitle">
+            <h2 id="stepsTitle">How it works</h2>
+            <ol>
+                <li><strong>Tell us your income</strong><span>Daily baon, weekly allowance, kinsenas or monthly salary.</span></li>
+                <li><strong>Add your goals</strong><span>A laptop, a phone, a motor. Cash or installment.</span></li>
+                <li><strong>Log as you spend</strong><span>Type “plete jeep 13” and it lands in Transport.</span></li>
+                <li><strong>Follow your plan</strong><span>Food and fare come first, then school needs, then goals.</span></li>
+            </ol>
+        </section>
+
+        <section class="lp-model" aria-labelledby="modelTitle">
+            <div>
+                <h2 id="modelTitle">Sorted by a model we trained, not a chatbot</h2>
+                <p>We trained a classifier on more than a thousand student expense notes in English, Tagalog and Bisaya. A forecasting model learns your weekly pattern, and the planner saves ahead for things like school supplies every August.</p>
+            </div>
+            <ul class="lp-notes">
+                <li><span>“sud-an sa carinderia 60”</span><b class="t-food">Food</b></li>
+                <li><span>“plete jeep 13”</span><b class="t-trans">Transport</b></li>
+                <li><span>“xerox module 25”</span><b class="t-school">School Supplies</b></li>
+                <li><span>“gosurf 50”</span><b class="t-load">Load/Internet</b></li>
+                <li><span>“ml diamonds 100”</span><b class="t-fun">Entertainment</b></li>
+            </ul>
+        </section>
+
+        <section class="lp-end">
+            <h2>Start before your next allowance comes in.</h2>
+            <a class="btn lp-btn-main" asp-area="Identity" asp-page="/Account/Register">Create a free account</a>
+        </section>
+    </div>
 }
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
+    @if (User.Identity?.IsAuthenticated != true)
+    {
+        <script>
+            (function () {
+                var inc = document.getElementById("rcIncome"), price = document.getElementById("rcPrice"), share = document.getElementById("rcShare");
+                var fmt = function (n) { return "PHP " + Math.round(n).toLocaleString("en-PH"); };
+                function update() {
+                    var i = parseFloat(inc.value) || 0, p = parseFloat(price.value) || 0, s = parseInt(share.value, 10);
+                    var monthly = i * s / 100;
+                    document.getElementById("rcShareOut").textContent = s + "% (" + fmt(monthly) + ")";
+                    var cash = document.getElementById("rcCash");
+                    if (monthly <= 0 || p <= 0) { cash.textContent = "Enter amounts"; }
+                    else {
+                        var months = Math.ceil(p / monthly), d = new Date(); d.setMonth(d.getMonth() + months);
+                        cash.textContent = "by " + d.toLocaleDateString("en-PH", { month: "short", year: "numeric" }) + " (" + months + " mo)";
+                    }
+                    var inst = p / 12;
+                    document.getElementById("rcInst").textContent = fmt(inst) + " a month";
+                    document.getElementById("rcNote").textContent = monthly >= inst
+                        ? "Your monthly saving covers the installment."
+                        : "Short by " + fmt(inst - monthly) + " a month for the installment.";
+                }
+                [inc, price, share].forEach(function (el) { el.addEventListener("input", update); });
+                update();
+            })();
+        </script>
+    }
 }

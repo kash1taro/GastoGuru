@@ -78,7 +78,7 @@
             </div>
             <div class="hero-stat">
                 <i class="bi bi-arrow-repeat"></i>
-                <span class="hs-value">@Model.Frequency</span>
+                <span class="hs-value">@AllowancePeriod.Label(Model.Frequency)</span>
                 <span class="hs-label">Allowance schedule</span>
             </div>
         </div>
@@ -175,7 +175,7 @@
                 <i class="bi bi-cash-coin"></i>
                 <span class="tile-label">Allowance</span>
                 <span class="tile-value">@(hasAllowance ? "PHP " + Model.Allowance.ToString("N2") : "Not set")</span>
-                <span class="tile-note">@Model.Frequency</span>
+                <span class="tile-note">@AllowancePeriod.Label(Model.Frequency)</span>
             </div>
             <div class="tile tile-orange">
                 <i class="bi bi-bag-fill"></i>
@@ -213,6 +213,7 @@
                     <select id="frequency" name="frequency" class="form-select">
                         <option value="Daily" selected="@(Model.Frequency == "Daily")">Daily</option>
                         <option value="Weekly" selected="@(Model.Frequency == "Weekly")">Weekly</option>
+                        <option value="SemiMonth" selected="@(Model.Frequency == "SemiMonth")">Twice a month (kinsenas)</option>
                         <option value="Monthly" selected="@(Model.Frequency == "Monthly")">Monthly</option>
                     </select>
                 </div>
