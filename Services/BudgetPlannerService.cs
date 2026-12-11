@@ -74,7 +74,7 @@ public class BudgetPlannerService
         UserProfile? profile = await _db.UserProfiles.FirstOrDefaultAsync(p => p.UserId == userId, ct);
         string frequency = AllowancePeriod.Normalize(profile?.AllowanceFrequency);
         plan.FrequencyLabel = AllowancePeriod.Label(frequency);
-        plan.IncomeType = profile?.IncomeType ?? "Allowance";
+        plan.IncomeType = string.IsNullOrEmpty(profile?.IncomeType) ? "Allowance" : profile.IncomeType;
         plan.MonthlyIncome = AllowancePeriod.ToMonthly(profile?.MonthlyAllowance ?? 0, frequency);
         plan.HasIncome = plan.MonthlyIncome > 0;
 
