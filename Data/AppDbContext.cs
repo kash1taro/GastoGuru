@@ -15,5 +15,6 @@ public class AppDbContext : IdentityDbContext
     public DbSet<Category> Categories { get; set; } = null!;
     public DbSet<CategoryBudget> CategoryBudgets { get; set; } = null!;
     public DbSet<Goal> Goals { get; set; } = null!;
+    public DbSet<GoalEntry> GoalEntries { get; set; } = null!;
     public DbSet<PlannedEvent> PlannedEvents { get; set; } = null!;
 }

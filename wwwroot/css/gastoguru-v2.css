@@ -780,6 +780,60 @@ main > .notice-ok, main > .notice-err, .ob > .notice-err {
         color: var(--gg-ink);
     }
 
+.expense-list {
+    margin-top: 0.9rem;
+}
+
+/* Goal withdraw and history */
+.goal-more summary {
+    list-style: none;
+    cursor: pointer;
+}
+
+    .goal-more summary::-webkit-details-marker {
+        display: none;
+    }
+
+.goal-more[open] {
+    flex-basis: 100%;
+}
+
+.goal-more form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-top: 0.6rem;
+}
+
+    .goal-more form .form-control {
+        width: auto;
+        flex: 1 1 140px;
+    }
+
+.goal-history {
+    list-style: none;
+    padding: 0;
+    margin: 1rem 0 0;
+    font-size: 0.88rem;
+    color: var(--gg-ink-soft);
+}
+
+    .goal-history li {
+        display: flex;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 0.35rem 0;
+        border-top: 1px dashed var(--gg-line);
+    }
+
+    .goal-history .plus {
+        color: var(--gg-teal);
+    }
+
+    .goal-history .minus {
+        color: #b42318;
+    }
+
 @media (prefers-reduced-motion: reduce) {
     * {
         transition: none !important;

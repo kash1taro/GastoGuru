@@ -27,6 +27,7 @@ public class GoalsModel : PageModel
         public Goal Goal { get; set; } = new Goal();
         public decimal Monthly { get; set; }
         public GoalProjection Projection { get; set; } = new GoalProjection();
+        public List<GoalEntry> History { get; set; } = new List<GoalEntry>();
     }
 
     [TempData] public string? SuccessMessage { get; set; }
@@ -44,10 +45,18 @@ public class GoalsModel : PageModel
         Shortfall = plan.Shortfall;
 
         var goals = await _db.Goals.Where(g => g.UserId == userId).OrderBy(g => g.Priority).ThenBy(g => g.Id).ToListAsync(ct);
+        var entries = await _db.GoalEntries.Where(e => e.UserId == userId).OrderByDescending(e => e.Id).ToListAsync(ct);
+
         foreach (Goal g in goals)
         {
             decimal monthly = plan.GoalAmount(g.Id);
-            Items.Add(new GoalView { Goal = g, Monthly = monthly, Projection = GoalPlanner.Project(g, monthly, DateTime.Today) });
+            Items.Add(new GoalView
+            {
+                Goal = g,
+                Monthly = monthly,
+                Projection = GoalPlanner.Project(g, monthly, DateTime.Today),
+                History = entries.Where(e => e.GoalId == g.Id).Take(5).ToList()
+            });
         }
     }
 
@@ -94,18 +103,84 @@ public class GoalsModel : PageModel
         return RedirectToPage();
     }
 
-    public IActionResult OnPostSave(int id, decimal? amount)
+    // Money set aside for the goal
+    public IActionResult OnPostDeposit(int id, decimal? amount)
     {
         Goal? goal = FindMyGoal(id);
         if (goal == null) return NotFound();
-        if (amount == null || amount == 0 || Math.Abs(amount.Value) > 100000000)
+
+        if (amount == null || amount <= 0 || amount > 100000000)
         {
-            ErrorMessage = "Enter an amount to add (use a negative number to take money out).";
+            ErrorMessage = "Enter an amount greater than 0.";
             return RedirectToPage();
         }
-        goal.SavedSoFar = Math.Max(0, goal.SavedSoFar + Math.Round(amount.Value, 2));
+
+        decimal value = Math.Round(amount.Value, 2);
+        goal.SavedSoFar += value;
+        _db.GoalEntries.Add(new GoalEntry { GoalId = goal.Id, UserId = GetUserId(), Amount = value });
         _db.SaveChanges();
-        SuccessMessage = "Saved amount for " + goal.Name + " updated.";
+
+        SuccessMessage = "Added PHP " + value.ToString("N0") + " to " + goal.Name + ".";
+        return RedirectToPage();
+    }
+
+    // Money taken out of the goal, for example in an emergency
+    public IActionResult OnPostWithdraw(int id, decimal? amount, string? reason)
+    {
+        Goal? goal = FindMyGoal(id);
+        if (goal == null) return NotFound();
+
+        if (amount == null || amount <= 0 || amount > 100000000)
+        {
+            ErrorMessage = "Enter an amount greater than 0 to withdraw.";
+            return RedirectToPage();
+        }
+
+        decimal value = Math.Round(amount.Value, 2);
+        if (value > goal.SavedSoFar)
+        {
+            ErrorMessage = "You only have PHP " + goal.SavedSoFar.ToString("N0") + " saved for " + goal.Name + ".";
+            return RedirectToPage();
+        }
+
+        string note = (reason ?? string.Empty).Trim();
+        if (note.Length > 60)
+        {
+            ErrorMessage = "The reason must be 60 characters or less.";
+            return RedirectToPage();
+        }
+
+        goal.SavedSoFar -= value;
+        _db.GoalEntries.Add(new GoalEntry { GoalId = goal.Id, UserId = GetUserId(), Amount = -value, Note = note.Length == 0 ? null : note });
+        _db.SaveChanges();
+
+        SuccessMessage = "Took PHP " + value.ToString("N0") + " out of " + goal.Name + ". Your date was updated.";
+        return RedirectToPage();
+    }
+
+    // Removes the newest entry, as if it never happened (for typing the wrong amount)
+    public IActionResult OnPostUndo(int id)
+    {
+        Goal? goal = FindMyGoal(id);
+        if (goal == null) return NotFound();
+
+        string userId = GetUserId();
+        GoalEntry? last = _db.GoalEntries
+            .Where(e => e.GoalId == goal.Id && e.UserId == userId)
+            .OrderByDescending(e => e.Id)
+            .FirstOrDefault();
+
+        if (last == null)
+        {
+            ErrorMessage = "There is nothing to undo.";
+            return RedirectToPage();
+        }
+
+        goal.SavedSoFar = Math.Max(0, goal.SavedSoFar - last.Amount);
+        _db.GoalEntries.Remove(last);
+        _db.SaveChanges();
+
+        SuccessMessage = "Undid " + (last.Amount >= 0 ? "+" : "-") + "PHP " + Math.Abs(last.Amount).ToString("N0") + " for " + goal.Name + ".";
         return RedirectToPage();
     }
 
