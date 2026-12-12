@@ -43,6 +43,10 @@ public class BudgetPlannerService
     // Categories that are needed every day and are never cut
     public static readonly string[] Essentials = { "Food", "Transport", "Load/Internet", "Bills", "Personal Needs" };
 
+    // Bought now and then (rent, load, toiletries), not every day. A daily forecast would multiply
+    // one purchase by 30, so these use monthly totals instead.
+    private static readonly string[] Lumpy = { "Bills", "Load/Internet", "Personal Needs" };
+
     // Used only when there is no history yet (share of monthly income)
     private static readonly Dictionary<string, decimal> StarterShare = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -112,30 +116,56 @@ public class BudgetPlannerService
             return list;
         }
 
-        // ---------- 1. Essentials (forecast) ----------
+        // ---------- 1. Essentials ----------
         foreach (string category in Essentials)
         {
             string? name = names.FirstOrDefault(n => string.Equals(n, category, StringComparison.OrdinalIgnoreCase));
             if (name == null) continue;
 
-            SeriesForecast f = _forecaster.Forecast(DailySeries(name), daysInMonth);
-            decimal amount;
-            string reason;
+            decimal amount = 0;
+            string reason = string.Empty;
 
-            if (f.Total > 0)
+            if (Lumpy.Contains(name, StringComparer.OrdinalIgnoreCase))
             {
-                amount = f.Total * SafetyBuffer;
-                reason = $"{f.Method} predicts about PHP {f.Total.ToString("N0", inv)} this month, plus a 10% safety buffer.";
+                var monthTotals = history
+                    .Where(h => string.Equals(h.Category, name, StringComparison.OrdinalIgnoreCase))
+                    .GroupBy(h => new DateTime(h.SpentOn.Year, h.SpentOn.Month, 1))
+                    .ToDictionary(g => g.Key, g => g.Sum(x => x.Amount));
+
+                var pastMonths = Enumerable.Range(1, 3)
+                    .Select(k => monthStart.AddMonths(-k))
+                    .Where(m => monthTotals.ContainsKey(m))
+                    .Select(m => monthTotals[m])
+                    .ToList();
+
+                if (pastMonths.Count > 0)
+                {
+                    amount = pastMonths.Average();
+                    reason = $"Usually about PHP {amount.ToString("N0", inv)} a month (average of your last {pastMonths.Count} month(s) with spending).";
+                }
+                else if (monthTotals.TryGetValue(monthStart, out var soFar) && soFar > 0)
+                {
+                    amount = soFar;
+                    reason = $"You already spent PHP {soFar.ToString("N0", inv)} on this so far this month. That is used as the monthly amount until there is more history.";
+                }
             }
-            else if (StarterShare.TryGetValue(name, out var share) && income > 0)
+            else
+            {
+                SeriesForecast f = _forecaster.Forecast(DailySeries(name), daysInMonth);
+                if (f.Total > 0)
+                {
+                    amount = f.Total * SafetyBuffer;
+                    reason = $"{f.Method} predicts about PHP {f.Total.ToString("N0", inv)} this month, plus a 10% safety buffer.";
+                }
+            }
+
+            if (amount <= 0 && StarterShare.TryGetValue(name, out var share) && income > 0)
             {
                 amount = income * share;
                 reason = $"No history yet, so it starts at {(share * 100).ToString("N0", inv)}% of your income. It adjusts once you log expenses.";
             }
-            else
-            {
-                continue;
-            }
+
+            if (amount <= 0) continue;
 
             plan.Lines.Add(new PlanLine { Kind = "Essential", Name = name, Category = name, Amount = RoundUp10(amount), Reason = reason, IsCategoryLimit = true });
         }

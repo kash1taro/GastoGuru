@@ -59,6 +59,24 @@ public class GoalsModel : PageModel
             ErrorMessage = "Enter a goal name (up to 60 characters) and a price greater than 0.";
             return RedirectToPage();
         }
+        if (paymentType == "Installment")
+        {
+            if (downPayment < 0 || downPayment > price)
+            {
+                ErrorMessage = "The down payment must be between PHP 0 and the price.";
+                return RedirectToPage();
+            }
+            if (months != null && (months < 1 || months > 60))
+            {
+                ErrorMessage = "Months to pay must be between 1 and 60.";
+                return RedirectToPage();
+            }
+            if (rate != null && (rate < 0 || rate > 100))
+            {
+                ErrorMessage = "The interest must be between 0% and 100%.";
+                return RedirectToPage();
+            }
+        }
 
         _db.Goals.Add(new Goal
         {
@@ -66,9 +84,9 @@ public class GoalsModel : PageModel
             Name = clean,
             Price = Math.Round(price.Value, 2),
             PaymentType = paymentType == "Installment" ? "Installment" : "Cash",
-            DownPayment = Math.Clamp(downPayment ?? 0, 0, price.Value),
-            InstallmentMonths = Math.Clamp(months ?? 12, 1, 60),
-            InterestRatePerYear = Math.Clamp(rate ?? 0, 0, 100),
+            DownPayment = paymentType == "Installment" ? Math.Round(downPayment ?? 0, 2) : 0,
+            InstallmentMonths = paymentType == "Installment" ? (months ?? 12) : 12,
+            InterestRatePerYear = paymentType == "Installment" ? Math.Round(rate ?? 0, 2) : 0,
             Priority = Math.Clamp(priority ?? 2, 1, 3)
         });
         _db.SaveChanges();
