@@ -1,158 +1,463 @@
 @page
 @model GastoGuru.Pages.GoalsModel
+
 @functions {
-    private static string Mo(int n) => n + (n == 1 ? " month" : " months");
-    private static string Money(decimal amount, bool signed)
+    private static string Money(decimal amount, bool signed = false)
     {
-        string number = Math.Abs(amount).ToString(Math.Abs(amount) % 1 == 0 ? "N0" : "N2");
-        string sign = signed ? (amount >= 0 ? "+" : "-") : "";
-        return sign + "PHP " + number;
+        string value = Math.Abs(amount).ToString(Math.Abs(amount) % 1 == 0 ? "N0" : "N2");
+        string sign = amount < 0 ? "−" : (signed && amount > 0 ? "+" : "");
+        return sign + "PHP " + value;
+    }
+
+    private static string Mo(int months)
+    {
+        return months + (months == 1 ? " month" : " months");
+    }
+
+    private static string MonthsLabel(int? months)
+    {
+        return Mo(months ?? 0);
     }
 }
+
 @{
     ViewData["Title"] = "Goals";
+
+    decimal totalSaved = (from x in Model.Items select x.Goal.SavedSoFar).Sum();
+    var featured = Model.Items.FirstOrDefault();
+    var currentMonth = DateTime.Today.ToString("MMMM yyyy");
 }
 
-<div class="dash-head">
-    <h1 class="page-title">Goals</h1>
-    <p class="page-sub">See when you can buy it, in straight cash or by installment.</p>
-</div>
+<div class="goals-v2">
 
-@if (!string.IsNullOrEmpty(Model.SuccessMessage)) { <div class="notice-ok"><i class="bi bi-check-circle-fill"></i> @Model.SuccessMessage</div> }
-@if (!string.IsNullOrEmpty(Model.ErrorMessage)) { <div class="notice-err"><i class="bi bi-exclamation-circle-fill"></i> @Model.ErrorMessage</div> }
-@if (Model.Shortfall > 0)
-{
-    <div class="budget-alert budget-warn"><span>Your needs are bigger than your income this month, so goals get nothing for now. Check your <a asp-page="/Plan">Smart budget</a>.</span></div>
-}
-
-@if (Model.Items.Count == 0)
-{
-    <p class="empty-state">No goals yet. Add one below.</p>
-}
-
-<div class="goal-list">
-@foreach (var item in Model.Items)
-{
-    var g = item.Goal;
-    var p = item.Projection;
-    int pct = g.Price > 0 ? (int)Math.Min(100, g.SavedSoFar / g.Price * 100) : 0;
-    bool isInstall = g.PaymentType == "Installment";
-
-    <article class="goal">
-        <header class="goal-top">
+    <header class="goals-v2-header">
+        <div class="goals-v2-heading">
+            <span class="goals-v2-heading-icon"><i class="bi bi-bullseye"></i></span>
             <div>
-                <h2>@g.Name</h2>
-                <p>PHP @g.Price.ToString("N0"), saved PHP @g.SavedSoFar.ToString("N0")</p>
-            </div>
-            <span class="goal-month">@(item.Monthly > 0 ? "PHP " + item.Monthly.ToString("N0") + " / month" : "No budget yet")</span>
-        </header>
-        <div class="bar"><div class="bar-fill" style="width:@(pct)%"></div></div>
-
-        <div class="goal-compare">
-            <div class="@(isInstall ? "goal-opt" : "goal-opt is-picked")">
-                <h3>Straight cash</h3>
-                @if (p.CashDate.HasValue)
-                {
-                    <p class="goal-when">@(p.CashMonths == 0 ? "Ready now" : p.CashDate.Value.ToString("MMMM yyyy"))</p>
-                    <p>@Mo(p.CashMonths ?? 0) of saving. You pay exactly PHP @g.Price.ToString("N0").</p>
-                    @if (p.CashMonths > 1 && item.Monthly > 0)
-                    {
-                        decimal lastPart = p.Remaining - (p.CashMonths!.Value - 1) * item.Monthly;
-                        <p>Last month you only need PHP @lastPart.ToString("N0").</p>
-                    }
-                }
-                else { <p>Set an income to see the date.</p> }
-            </div>
-            <div class="@(isInstall ? "goal-opt is-picked" : "goal-opt")">
-                <h3>Installment, @g.InstallmentMonths months</h3>
-                @if (p.PaidOffDate.HasValue)
-                {
-                    <p class="goal-when">Take it home @(p.MonthsToDownPayment == 0 ? "now" : "in " + Mo(p.MonthsToDownPayment ?? 0))</p>
-                    <p>Down PHP @g.DownPayment.ToString("N0"), then PHP @p.MonthlyPayment.ToString("N0") a month until @p.PaidOffDate.Value.ToString("MMM yyyy"). Total PHP @p.TotalCost.ToString("N0")@(p.ExtraCost > 0 ? " (PHP " + p.ExtraCost.ToString("N0") + " interest)" : "").</p>
-                    @if (!p.CanAffordMonthly)
-                    {
-                        <p class="goal-warn"><i class="bi bi-exclamation-triangle-fill"></i> The monthly payment is more than what your budget can give this goal.</p>
-                    }
-                }
-                else { <p>Set an income to see the date.</p> }
+                <h1>Goals</h1>
+                <p>See when you can buy it, in straight cash or by installment.</p>
             </div>
         </div>
+        <div class="goals-month-pill">
+            <i class="bi bi-calendar3"></i>
+            <span>@currentMonth</span>
+        </div>
+    </header>
 
-        <footer class="goal-actions">
-            @if (item.Monthly > 0)
-            {
-                <form method="post" asp-page-handler="Deposit">
-                    <input type="hidden" name="id" value="@g.Id" />
-                    <input type="hidden" name="amount" value="@item.Monthly.ToString(System.Globalization.CultureInfo.InvariantCulture)" />
-                    <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i>Add this month’s PHP @item.Monthly.ToString("N0")</button>
-                </form>
-            }
-            <form method="post" asp-page-handler="Deposit" class="goal-save">
-                <input type="hidden" name="id" value="@g.Id" />
-                <input type="number" name="amount" min="1" max="100000000" step="0.01" class="form-control" placeholder="Other amount" aria-label="Amount to add to @g.Name" />
-                <button type="submit" class="btn btn-soft btn-sm">Add</button>
-            </form>
-            <details class="goal-more">
-                <summary class="btn btn-soft btn-sm">Withdraw</summary>
-                <form method="post" asp-page-handler="Withdraw" data-confirm="Take this money out of @g.Name? Your date will move later.">
-                    <input type="hidden" name="id" value="@g.Id" />
-                    <input type="number" name="amount" min="1" max="@g.SavedSoFar.ToString(System.Globalization.CultureInfo.InvariantCulture)" step="0.01" class="form-control" placeholder="Amount" aria-label="Amount to withdraw from @g.Name" required />
-                    <input type="text" name="reason" maxlength="60" class="form-control" placeholder="Reason (optional)" aria-label="Reason" />
-                    <button type="submit" class="btn btn-primary btn-sm">Withdraw</button>
-                </form>
-            </details>
-            @if (item.History.Count > 0)
-            {
-                var last = item.History[0];
-                <form method="post" asp-page-handler="Undo" data-confirm="Undo your last entry (@Money(last.Amount, true))?">
-                    <input type="hidden" name="id" value="@g.Id" />
-                    <button type="submit" class="btn btn-soft btn-sm"><i class="bi bi-arrow-counterclockwise"></i>Undo last</button>
-                </form>
-            }
-            <form method="post" asp-page-handler="Switch">
-                <input type="hidden" name="id" value="@g.Id" />
-                <button type="submit" class="btn btn-soft btn-sm">Use @(isInstall ? "cash" : "installment")</button>
-            </form>
-            <form method="post" asp-page-handler="Delete" data-confirm="Delete the goal @g.Name?">
-                <input type="hidden" name="id" value="@g.Id" />
-                <button type="submit" class="icon-btn icon-danger" title="Delete"><i class="bi bi-trash3-fill"></i></button>
-            </form>
-        </footer>
+    @if (!string.IsNullOrEmpty(Model.SuccessMessage))
+    {
+        <div class="notice-ok goals-v2-notice"><i class="bi bi-check-circle-fill"></i> @Model.SuccessMessage</div>
+    }
+    @if (!string.IsNullOrEmpty(Model.ErrorMessage))
+    {
+        <div class="notice-err goals-v2-notice"><i class="bi bi-exclamation-circle-fill"></i> @Model.ErrorMessage</div>
+    }
+    @if (Model.Shortfall > 0)
+    {
+        <div class="budget-alert budget-warn goals-v2-notice">
+            <i class="bi bi-exclamation-triangle"></i>
+            <span>Your needs are bigger than your income this month, so goals get nothing for now. Check your <a asp-page="/Plan">Smart Budget</a>.</span>
+        </div>
+    }
 
-        @if (item.History.Count > 0)
+    @* Featured goal banner *@
+    @if (featured != null)
+    {
+        var fg = featured.Goal;
+        var fp = featured.Projection;
+        int fpercent = fg.Price > 0 ? (int)Math.Clamp(fg.SavedSoFar / fg.Price * 100m, 0m, 100m) : 0;
+
+        <section class="goals-featured">
+            <div class="goals-featured-art" aria-hidden="true">
+                <span class="goals-featured-badge"><i class="bi bi-star-fill"></i> Featured Goal</span>
+                <div class="goals-jar">
+                    <i class="bi bi-flag-fill"></i>
+                    <i class="bi bi-coin"></i>
+                    <i class="bi bi-coin"></i>
+                    <i class="bi bi-coin"></i>
+                </div>
+                <span class="goals-art-spark spark-one">✦</span>
+                <span class="goals-art-spark spark-two">✧</span>
+            </div>
+
+            <div class="goals-featured-main">
+                <h2>@fg.Name</h2>
+                <p class="goals-featured-description">@(fg.PaymentType == "Installment" ? "Paying in installments" : "Paying in straight cash")</p>
+
+                <div class="goals-feature-progress-row">
+                    <div class="goals-feature-progress"><span style="width:@fpercent%"></span></div>
+                    <strong>@fpercent%</strong>
+                </div>
+
+                <div class="goals-feature-meta">
+                    <span><i class="bi bi-coin"></i> @Money(fg.SavedSoFar) / @Money(fg.Price)</span>
+                    <span>
+                        <i class="bi bi-calendar-check"></i>
+                        @(fpercent >= 100 ? "Goal achieved" : fg.TargetDate.HasValue ? (fg.TargetDate.Value.Date < DateTime.Today ? "Target date passed · " : "Target · ") + fg.TargetDate.Value.ToString("MMM d, yyyy") : fp.CashDate.HasValue ? MonthsLabel(fp.CashMonths) + " left" : "Timeline unavailable")
+                    </span>
+                </div>
+
+                <div class="goals-card-actions goals-feature-actions">
+                    @if (featured.Monthly > 0)
+                    {
+                        <form method="post" asp-page-handler="Deposit" class="goals-monthly-deposit">
+                            <input type="hidden" name="id" value="@fg.Id" />
+                            <input type="hidden" name="amount" value="@featured.Monthly.ToString(System.Globalization.CultureInfo.InvariantCulture)" />
+                            <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> Add this month's @Money(featured.Monthly)</button>
+                        </form>
+                    }
+                    <form method="post" asp-page-handler="Deposit" class="goals-inline-add">
+                        <input type="hidden" name="id" value="@fg.Id" />
+                        <input type="number" name="amount" min="0.01" max="100000000" step="0.01" class="form-control" placeholder="Other amount" aria-label="Other contribution amount" required />
+                        <button type="submit" class="btn btn-light btn-sm">Add</button>
+                    </form>
+                </div>
+                <a class="goals-view-featured" href="#goal-@fg.Id">View Details <i class="bi bi-arrow-right"></i></a>
+            </div>
+
+            <aside class="goals-featured-overview">
+                <h3>Your Savings Overview</h3>
+                <div class="goals-overview-stats">
+                    <div>
+                        <strong>@Money(totalSaved)</strong>
+                        <span>Total Saved</span>
+                    </div>
+                    <div>
+                        <strong>@Model.Items.Count</strong>
+                        <span>Active Goal@(Model.Items.Count == 1 ? "" : "s")</span>
+                    </div>
+                </div>
+                <div class="goals-overview-art" aria-hidden="true">
+                    <i class="bi bi-graph-up-arrow"></i>
+                    <span></span><span></span><span></span><span></span><span></span>
+                </div>
+            </aside>
+        </section>
+    }
+    else
+    {
+        <section class="goals-featured goals-featured-empty">
+            <div class="goals-featured-art" aria-hidden="true">
+                <span class="goals-featured-badge"><i class="bi bi-stars"></i> Your Savings Journey</span>
+                <div class="goals-empty-target"><i class="bi bi-bullseye"></i></div>
+            </div>
+            <div class="goals-featured-main">
+                <span class="goals-eyebrow">START WITH ONE SMALL STEP</span>
+                <h2>Your next big goal starts here.</h2>
+                <p class="goals-featured-description">Create a savings goal and GastoGuru will help you track your progress.</p>
+                <a class="goals-view-featured" href="#add-goal">Create your first goal <i class="bi bi-arrow-right"></i></a>
+            </div>
+            <aside class="goals-featured-overview">
+                <h3>Your Savings Overview</h3>
+                <div class="goals-overview-stats">
+                    <div><strong>PHP 0</strong><span>Total Saved</span></div>
+                    <div><strong>0</strong><span>Active Goals</span></div>
+                </div>
+                <div class="goals-overview-art" aria-hidden="true"><i class="bi bi-graph-up-arrow"></i></div>
+            </aside>
+        </section>
+    }
+
+    @* All goals grid *@
+    <section class="goals-all-section">
+        <div class="goals-section-heading">
+            <div class="goals-section-title">
+                <i class="bi bi-bar-chart-fill"></i>
+                <h2>All Goals</h2>
+                <span class="goals-section-count">@Model.Items.Count</span>
+            </div>
+            <a class="btn btn-primary goals-add-button" href="#add-goal"><i class="bi bi-plus-lg"></i> Add Goal</a>
+        </div>
+
+        @if (Model.Items.Count == 0)
         {
-            <ul class="goal-history" aria-label="Recent savings for @g.Name">
-                @foreach (var e in item.History)
-                {
-                    <li>
-                        <span>@e.CreatedAt.ToString("MMM d")@(string.IsNullOrEmpty(e.Note) ? "" : ", " + e.Note)</span>
-                        <b class="@(e.Amount >= 0 ? "plus" : "minus")">@Money(e.Amount, true)</b>
-                    </li>
-                }
-            </ul>
+            <div class="goals-no-cards">
+                <i class="bi bi-flag"></i>
+                <h3>No goals yet</h3>
+                <p>Add your first savings goal to see it here.</p>
+                <a href="#add-goal" class="btn btn-primary">Create a goal</a>
+            </div>
         }
-    </article>
-}
+        else
+        {
+            <div class="goals-card-grid">
+                @foreach (var item in Model.Items)
+                {
+                    var goal = item.Goal;
+                    var projection = item.Projection;
+                    int pct = goal.Price > 0 ? (int)Math.Clamp(goal.SavedSoFar / goal.Price * 100m, 0m, 100m) : 0;
+                    decimal left = Math.Max(0m, goal.Price - goal.SavedSoFar);
+                    bool complete = pct >= 100;
+                    bool isInstall = goal.PaymentType == "Installment";
+                    string icon = goal.Name.Contains("travel", StringComparison.OrdinalIgnoreCase) || goal.Name.Contains("trip", StringComparison.OrdinalIgnoreCase)
+                        ? "bi-airplane"
+                        : goal.Name.Contains("school", StringComparison.OrdinalIgnoreCase) || goal.Name.Contains("tuition", StringComparison.OrdinalIgnoreCase)
+                            ? "bi-mortarboard-fill"
+                            : goal.Name.Contains("phone", StringComparison.OrdinalIgnoreCase) || goal.Name.Contains("ipad", StringComparison.OrdinalIgnoreCase) || goal.Name.Contains("laptop", StringComparison.OrdinalIgnoreCase)
+                                ? "bi-laptop"
+                                : "bi-gift";
+
+                    <article class="goals-mini-card" id="goal-@goal.Id">
+                        <div class="goals-mini-top">
+                            <span class="goals-mini-icon"><i class="bi @icon"></i></span>
+                            <div class="goals-mini-heading">
+                                <h3>@goal.Name</h3>
+                                <p>@(complete ? "You reached your savings target!" : "Keep going. Every contribution counts.")</p>
+                            </div>
+                            <details class="goals-card-menu">
+                                <summary aria-label="Manage @goal.Name"><i class="bi bi-three-dots"></i></summary>
+                                <div class="goals-card-menu-pop">
+                                    <a href="#manage-@goal.Id"><i class="bi bi-sliders"></i> Manage goal</a>
+                                    <a href="#history-@goal.Id"><i class="bi bi-clock-history"></i> Savings history</a>
+                                </div>
+                            </details>
+                        </div>
+
+                        <div class="goals-mini-progress-label">
+                            <span class="goals-mini-track"><span style="width:@pct%"></span></span>
+                            <strong>@pct%</strong>
+                        </div>
+
+                        <div class="goals-mini-meta">
+                            <span><i class="bi bi-coin"></i> @Money(goal.SavedSoFar) / @Money(goal.Price)</span>
+                            @if (complete)
+                            {
+                                <span class="goals-complete"><i class="bi bi-check-circle-fill"></i> Goal Achieved!</span>
+                            }
+                            else if (goal.TargetDate.HasValue)
+                            {
+                                <span><i class="bi bi-calendar3"></i> @(goal.TargetDate.Value.Date < DateTime.Today ? "Target date passed · " : "Target · ")@goal.TargetDate.Value.ToString("MMM d, yyyy")</span>
+                            }
+                            else if (projection.CashDate.HasValue)
+                            {
+                                <span><i class="bi bi-calendar3"></i> @MonthsLabel(projection.CashMonths) left</span>
+                            }
+                            else
+                            {
+                                <span><i class="bi bi-calendar3"></i> Timeline pending</span>
+                            }
+                        </div>
+
+                        <div class="goals-card-actions">
+                            @if (item.Monthly > 0)
+                            {
+                                <form method="post" asp-page-handler="Deposit" class="goals-monthly-deposit">
+                                    <input type="hidden" name="id" value="@goal.Id" />
+                                    <input type="hidden" name="amount" value="@item.Monthly.ToString(System.Globalization.CultureInfo.InvariantCulture)" />
+                                    <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> Add this month's @Money(item.Monthly)</button>
+                                </form>
+                            }
+                            <form method="post" asp-page-handler="Deposit" class="goals-inline-add">
+                                <input type="hidden" name="id" value="@goal.Id" />
+                                <input type="number" name="amount" min="0.01" max="100000000" step="0.01" class="form-control" placeholder="Other amount" aria-label="Amount to add to @goal.Name" required />
+                                <button type="submit" class="btn btn-light btn-sm">Add</button>
+                            </form>
+                            <details class="goals-withdraw-details">
+                                <summary class="btn btn-light btn-sm"><i class="bi bi-arrow-up-right"></i> Withdraw</summary>
+                                <form method="post" asp-page-handler="Withdraw" class="goals-withdraw-form" data-confirm="Take this money out of @goal.Name? Your date will move later.">
+                                    <input type="hidden" name="id" value="@goal.Id" />
+                                    <input type="number" name="amount" min="0.01" max="@goal.SavedSoFar.ToString(System.Globalization.CultureInfo.InvariantCulture)" step="0.01" class="form-control" placeholder="Amount to withdraw" required />
+                                    <input type="text" name="reason" maxlength="60" class="form-control" placeholder="Reason (optional)" />
+                                    <button type="submit" class="btn btn-primary btn-sm">Confirm withdrawal</button>
+                                </form>
+                            </details>
+                            @if (item.History.Count > 0)
+                            {
+                                var last = item.History[0];
+                                <form method="post" asp-page-handler="Undo" data-confirm="Undo your last entry (@Money(last.Amount, true))?">
+                                    <input type="hidden" name="id" value="@goal.Id" />
+                                    <button type="submit" class="btn btn-light btn-sm"><i class="bi bi-arrow-counterclockwise"></i> Undo last</button>
+                                </form>
+                            }
+                            <form method="post" asp-page-handler="Switch">
+                                <input type="hidden" name="id" value="@goal.Id" />
+                                <button type="submit" class="btn btn-light btn-sm"><i class="bi bi-arrow-left-right"></i> Use @(isInstall ? "cash" : "installment")</button>
+                            </form>
+                            <form method="post" asp-page-handler="Delete" data-confirm="Delete the goal @goal.Name?">
+                                <input type="hidden" name="id" value="@goal.Id" />
+                                <button type="submit" class="btn btn-outline-danger btn-sm"><i class="bi bi-trash3"></i> Delete</button>
+                            </form>
+                        </div>
+
+                        <a class="goals-manage-link" href="#manage-@goal.Id">More details <i class="bi bi-chevron-down"></i></a>
+
+                        <details class="goals-manage-panel" id="manage-@goal.Id">
+                            <summary>Goal controls</summary>
+                            <div class="goals-manage-content">
+                                <form method="post" asp-page-handler="TargetDate" class="goals-target-date-form">
+                                    <input type="hidden" name="id" value="@goal.Id" />
+                                    <label for="target-date-@goal.Id">Finish by <span>(optional)</span></label>
+                                    <input id="target-date-@goal.Id" name="targetDate" type="date" min="@DateTime.Today.ToString("yyyy-MM-dd")" value="@(goal.TargetDate?.ToString("yyyy-MM-dd"))" class="form-control" />
+                                    <button type="submit" class="btn btn-light btn-sm">Save date</button>
+                                </form>
+
+                                <div class="goals-manage-price">
+                                    <span>Target price</span><strong>@Money(goal.Price)</strong>
+                                    <span>Still needed</span><strong>@Money(left)</strong>
+                                    <span>Monthly budget plan</span><strong>@Money(item.Monthly)</strong>
+                                </div>
+
+                                <div class="goal-compare">
+                                    <div class="@(isInstall ? "goal-opt" : "goal-opt is-picked")">
+                                        <h3>Straight cash</h3>
+                                        @if (projection.CashDate.HasValue)
+                                        {
+                                            <p class="goal-when">@(projection.CashMonths == 0 ? "Ready now" : projection.CashDate.Value.ToString("MMMM yyyy"))</p>
+                                            <p>@Mo(projection.CashMonths ?? 0) of saving. You pay exactly PHP @goal.Price.ToString("N0").</p>
+                                            @if (projection.CashMonths > 1 && item.Monthly > 0)
+                                            {
+                                                decimal lastPart = projection.Remaining - (projection.CashMonths!.Value - 1) * item.Monthly;
+                                                <p>Last month you only need PHP @lastPart.ToString("N0").</p>
+                                            }
+                                        }
+                                        else
+                                        {
+                                            <p>Set an income to see the date.</p>
+                                        }
+                                    </div>
+                                    <div class="@(isInstall ? "goal-opt is-picked" : "goal-opt")">
+                                        <h3>Installment, @goal.InstallmentMonths months</h3>
+                                        @if (projection.PaidOffDate.HasValue)
+                                        {
+                                            <p class="goal-when">Take it home @(projection.MonthsToDownPayment == 0 ? "now" : "in " + Mo(projection.MonthsToDownPayment ?? 0))</p>
+                                            <p>Down PHP @goal.DownPayment.ToString("N0"), then PHP @projection.MonthlyPayment.ToString("N0") a month until @projection.PaidOffDate.Value.ToString("MMM yyyy"). Total PHP @projection.TotalCost.ToString("N0")@(projection.ExtraCost > 0 ? " (PHP " + projection.ExtraCost.ToString("N0") + " interest)" : "").</p>
+                                            @if (!projection.CanAffordMonthly)
+                                            {
+                                                <p class="goal-warn"><i class="bi bi-exclamation-triangle-fill"></i> The monthly payment is more than what your budget can give this goal.</p>
+                                            }
+                                        }
+                                        else
+                                        {
+                                            <p>Set an income to see the date.</p>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        </details>
+
+                        <details class="goals-history-details" id="history-@goal.Id">
+                            <summary><i class="bi bi-clock-history"></i> Savings history <span>@item.History.Count</span></summary>
+                            @if (item.History.Count == 0)
+                            {
+                                <p class="goals-history-empty">No savings activity yet.</p>
+                            }
+                            else
+                            {
+                                <ul>
+                                    @foreach (var entry in item.History)
+                                    {
+                                        <li>
+                                            <span><strong>@(string.IsNullOrWhiteSpace(entry.Note) ? (entry.Amount >= 0 ? "Savings contribution" : "Withdrawal") : entry.Note)</strong><small>@entry.CreatedAt.ToString("MMM d, yyyy")</small></span>
+                                            <b class="@(entry.Amount >= 0 ? "goals-positive" : "goals-negative")">@Money(entry.Amount, true)</b>
+                                        </li>
+                                    }
+                                </ul>
+                            }
+                        </details>
+                    </article>
+                }
+            </div>
+        }
+    </section>
+
+    <section class="goals-tips-banner">
+        <div class="goals-tips-copy">
+            <span class="goals-tips-title"><i class="bi bi-lightbulb-fill"></i> Goal Tips</span>
+            <p>Try setting a monthly savings goal to reach your target faster!</p>
+            <a href="#add-goal" class="goals-tips-button">Set a Savings Goal <i class="bi bi-arrow-right"></i></a>
+        </div>
+        <div class="goals-tips-art" aria-hidden="true">
+            <i class="bi bi-calendar2-check"></i>
+            <i class="bi bi-bullseye"></i>
+            <i class="bi bi-coin"></i>
+        </div>
+    </section>
+
+    <details class="goals-create-details" id="add-goal">
+        <summary>
+            <span class="goals-create-icon"><i class="bi bi-plus-lg"></i></span>
+            <span><strong>Add a Goal</strong><small>Create a target and choose how you want to pay.</small></span>
+            <i class="bi bi-chevron-down goals-create-chevron"></i>
+        </summary>
+        <div class="goals-create-content">
+            <form method="post" asp-page-handler="Add" id="addGoalForm">
+                <div class="row g-3">
+                    <div class="col-12 col-md-4">
+                        <label class="form-label" for="gName">Goal</label>
+                        <input id="gName" name="name" class="form-control" maxlength="60" placeholder="e.g. Laptop, phone, travel" required />
+                    </div>
+                    <div class="col-12 col-md-3">
+                        <label class="form-label" for="gPrice">Price (PHP)</label>
+                        <input id="gPrice" name="price" type="number" min="0.01" max="100000000" step="0.01" class="form-control" placeholder="0.00" required />
+                    </div>
+                    <div class="col-12 col-md-3">
+                        <label class="form-label" for="gPay">Payment</label>
+                        <select id="gPay" name="paymentType" class="form-select">
+                            <option value="Cash">Straight cash</option>
+                            <option value="Installment">Installment</option>
+                        </select>
+                    </div>
+                    <div class="col-12 col-md-2">
+                        <label class="form-label" for="gPrio">Priority</label>
+                        <select id="gPrio" name="priority" class="form-select">
+                            <option value="1">High</option>
+                            <option value="2" selected>Normal</option>
+                            <option value="3">Low</option>
+                        </select>
+                    </div>
+                    <div class="col-12 col-md-4">
+                        <label class="form-label" for="gTargetDate">Finish by <span class="text-muted fw-normal">(optional)</span></label>
+                        <input id="gTargetDate" name="targetDate" type="date" min="@DateTime.Today.ToString("yyyy-MM-dd")" class="form-control" />
+                    </div>
+                </div>
+
+                <div class="goals-installment-fields" id="goalInstallmentFields" hidden>
+                    <div class="goals-installment-heading"><i class="bi bi-credit-card"></i> Installment details</div>
+                    <div class="row g-3">
+                        <div class="col-12 col-md-4"><label class="form-label" for="gDown">Down payment (PHP)</label><input id="gDown" name="downPayment" type="number" min="0" step="0.01" class="form-control" value="0" /></div>
+                        <div class="col-12 col-md-4"><label class="form-label" for="gMonths">Months to pay</label><input id="gMonths" name="months" type="number" min="1" max="60" class="form-control" value="12" /></div>
+                        <div class="col-12 col-md-4"><label class="form-label" for="gRate">Interest % a year</label><input id="gRate" name="rate" type="number" min="0" max="100" step="0.01" class="form-control" value="0" /></div>
+                    </div>
+                </div>
+
+                <div class="goals-create-footer">
+                    <p><i class="bi bi-info-circle"></i> Your projections use your GastoGuru budget plan.</p>
+                    <button type="submit" class="btn btn-primary"><i class="bi bi-plus-lg"></i> Add Goal</button>
+                </div>
+            </form>
+        </div>
+    </details>
 </div>
 
-<section class="app-card mt-4">
-    <h2 class="card-title-sm">Add a goal</h2>
-    <form method="post" asp-page-handler="Add">
-        <div class="row g-3">
-            <div class="col-12 col-md-4"><label class="form-label" for="gName">Goal</label><input id="gName" name="name" class="form-control" maxlength="60" placeholder="e.g. Laptop" required /></div>
-            <div class="col-6 col-md-3"><label class="form-label" for="gPrice">Price (PHP)</label><input id="gPrice" name="price" type="number" min="1" step="0.01" class="form-control" required /></div>
-            <div class="col-6 col-md-3">
-                <label class="form-label" for="gPay">Payment</label>
-                <select id="gPay" name="paymentType" class="form-select"><option value="Cash">Straight cash</option><option value="Installment">Installment</option></select>
-            </div>
-            <div class="col-12 col-md-2">
-                <label class="form-label" for="gPrio">Priority</label>
-                <select id="gPrio" name="priority" class="form-select"><option value="1">High</option><option value="2" selected>Normal</option><option value="3">Low</option></select>
-            </div>
-            <div class="col-4"><label class="form-label" for="gDown">Down payment</label><input id="gDown" name="downPayment" type="number" min="0" step="0.01" class="form-control" placeholder="0" /></div>
-            <div class="col-4"><label class="form-label" for="gMonths">Months to pay</label><input id="gMonths" name="months" type="number" min="1" max="60" class="form-control" placeholder="12" /></div>
-            <div class="col-4"><label class="form-label" for="gRate">Interest % a year</label><input id="gRate" name="rate" type="number" min="0" max="100" step="0.01" class="form-control" placeholder="0" /></div>
-        </div>
-        <button type="submit" class="btn btn-primary mt-3"><i class="bi bi-plus-lg"></i> Add goal</button>
-    </form>
-</section>
+@section Scripts {
+    <script>
+        (() => {
+            const payment = document.getElementById("gPay");
+            const installmentFields = document.getElementById("goalInstallmentFields");
+
+            if (payment && installmentFields) {
+                const updateInstallmentFields = () => {
+                    const enabled = payment.value === "Installment";
+                    installmentFields.hidden = !enabled;
+                    installmentFields.querySelectorAll("input").forEach(input => input.disabled = !enabled);
+                };
+                payment.addEventListener("change", updateInstallmentFields);
+                updateInstallmentFields();
+            }
+
+            document.querySelectorAll('a[href="#add-goal"]').forEach(link => {
+                link.addEventListener("click", () => {
+                    const panel = document.getElementById("add-goal");
+                    if (panel) panel.open = true;
+                });
+            });
+
+            document.querySelectorAll('a[href^="#manage-"]').forEach(link => {
+                link.addEventListener("click", () => {
+                    const panel = document.querySelector(link.getAttribute("href"));
+                    if (panel && panel.tagName.toLowerCase() === "details") panel.open = true;
+                });
+            });
+        })();
+    </script>
+}

@@ -160,6 +160,9 @@ namespace GastoGuru.Migrations
                     b.Property<decimal>("SavedSoFar")
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<DateTime?>("TargetDate")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("UserId")
                         .IsRequired()
                         .HasColumnType("nvarchar(450)");

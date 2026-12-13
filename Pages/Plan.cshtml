@@ -15,11 +15,25 @@
         ["Flexible"] = "Free to spend"
     };
     decimal used = plan.Lines.Sum(l => l.Amount);
+    decimal unplanned = plan.MonthlyIncome - used;
+    decimal freeToSpend = plan.Total("Flexible");
+    int plannedPercent = plan.MonthlyIncome > 0 ? (int)Math.Round(used / plan.MonthlyIncome * 100m) : 0;
+    decimal dailyFreeToSpend = plan.MonthlyIncome > 0 && plan.Month != default
+        ? freeToSpend / DateTime.DaysInMonth(plan.Month.Year, plan.Month.Month)
+        : 0;
 }
 
-<div class="dash-head">
-    <h1 class="page-title">Smart budget for @plan.Month.ToString("MMMM yyyy")</h1>
-    <p class="page-sub">Built from your spending history, your yearly needs and your goals.</p>
+<div class="plan-page-header">
+    <div class="dash-head">
+        <h1 class="page-title">Smart budget for @plan.Month.ToString("MMMM yyyy")</h1>
+        <p class="page-sub">Built from your spending history, your yearly needs and your goals.</p>
+    </div>
+    @if (plan.HasIncome)
+    {
+        <form method="post" asp-page-handler="Apply" data-confirm="Replace your current monthly limits with this plan?" class="plan-apply">
+            <button type="submit" class="btn btn-primary"><i class="bi bi-check2-all"></i> Use as my monthly limits</button>
+        </form>
+    }
 </div>
 
 @if (Model.Welcome)
@@ -42,41 +56,67 @@
 @if (plan.HasIncome)
 {
     <section class="plan-sum">
-        <div><span>@plan.IncomeType a month</span><strong>PHP @plan.MonthlyIncome.ToString("N0")</strong><small>@plan.FrequencyLabel</small></div>
-        <div><span>Planned</span><strong>PHP @used.ToString("N0")</strong><small>@(plan.MonthlyIncome > 0 ? (used / plan.MonthlyIncome * 100).ToString("N0") : "0")% of income</small></div>
-        <form method="post" asp-page-handler="Apply" data-confirm="Replace your current monthly limits with this plan?">
-            <button type="submit" class="btn btn-primary"><i class="bi bi-check2-all"></i> Use as my monthly limits</button>
-        </form>
+        <article class="plan-summary-card ps-income-card">
+            <i class="bi bi-wallet2"></i><span>@plan.IncomeType a month</span><strong>PHP @plan.MonthlyIncome.ToString("N0")</strong><small>@plan.FrequencyLabel</small>
+        </article>
+        <article class="plan-summary-card ps-planned-card">
+            <i class="bi bi-clipboard2-check-fill"></i><span>Planned</span><strong>PHP @used.ToString("N0")</strong><small>@plannedPercent% of income</small>
+        </article>
+        <article class="plan-summary-card ps-unplanned-card">
+            <i class="bi bi-hourglass-split"></i><span>@(unplanned < 0 ? "Over planned" : "Left unplanned")</span><strong>PHP @Math.Abs(unplanned).ToString("N0")</strong><small>@(unplanned <= 0 ? "Fully planned" : "Not assigned yet")</small>
+        </article>
+        <article class="plan-summary-card ps-free-card">
+            <i class="bi bi-emoji-smile-fill"></i><span>Free to spend</span><strong>PHP @freeToSpend.ToString("N0")</strong><small>About PHP @dailyFreeToSpend.ToString("N0") a day</small>
+        </article>
     </section>
 
-    <div class="plan-stack" role="img" aria-label="How your income is split">
-        @foreach (string k in kinds)
-        {
-            decimal t = plan.Total(k);
-            if (t <= 0) continue;
-            <span class="ps-@(k.Replace(" ", "-").ToLower())" style="flex:@(t.ToString(System.Globalization.CultureInfo.InvariantCulture))" title="@kindText[k]: PHP @t.ToString("N0")"></span>
-        }
-    </div>
+    <section class="plan-distribution app-card">
+        <div class="plan-distribution-head">
+            <span class="plan-distribution-icon"><i class="bi bi-pie-chart-fill"></i></span>
+            <div><h2>Where your allowance goes</h2><p>Share of PHP @plan.MonthlyIncome.ToString("N0") for each part of the plan</p></div>
+        </div>
+        <div class="plan-stack" role="img" aria-label="How your income is split">
+            @foreach (string k in kinds)
+            {
+                decimal t = plan.Total(k);
+                if (t <= 0) continue;
+                <span class="ps-@(k.Replace(" ", "-").ToLower())" style="flex:@(t.ToString(System.Globalization.CultureInfo.InvariantCulture))" title="@kindText[k]: PHP @t.ToString("N0")"></span>
+            }
+        </div>
+        <div class="plan-legend">
+            @foreach (string k in kinds)
+            {
+                decimal t = plan.Total(k);
+                if (t <= 0) continue;
+                int share = plan.MonthlyIncome > 0 ? (int)Math.Round(t / plan.MonthlyIncome * 100m) : 0;
+                <span><i class="dot ps-@(k.Replace(" ", "-").ToLower())"></i>@kindText[k] <strong>@share%</strong></span>
+            }
+        </div>
+    </section>
 }
 else
 {
     <p class="empty-state">Set your allowance or salary to get a plan. <a asp-page="/Onboarding">Start setup</a></p>
 }
 
-@foreach (string k in kinds)
-{
-    var lines = plan.Lines.Where(l => l.Kind == k).ToList();
-    if (lines.Count == 0) continue;
-    <section class="plan-group">
-        <h2><i class="dot ps-@(k.Replace(" ", "-").ToLower())"></i>@kindText[k]<span>PHP @lines.Sum(l => l.Amount).ToString("N0")</span></h2>
-        <ul>
-            @foreach (var line in lines)
-            {
-                <li><div><strong>@line.Name</strong><small>@line.Reason</small></div><span>PHP @line.Amount.ToString("N0")</span></li>
-            }
-        </ul>
-    </section>
-}
+<div class="plan-groups">
+    @foreach (string k in kinds)
+    {
+        var lines = plan.Lines.Where(l => l.Kind == k).ToList();
+        if (lines.Count == 0) continue;
+        string groupIcon = k == "Essential" ? "bi-basket-fill" : k == "Planned need" ? "bi-calendar2-check-fill" : k == "Set aside" ? "bi-calendar-heart-fill" : k == "Savings" ? "bi-safe-fill" : k == "Goal" ? "bi-flag-fill" : "bi-emoji-smile-fill";
+        <section class="plan-group">
+            <h2><span class="plan-group-icon ps-@(k.Replace(" ", "-").ToLower())"><i class="bi @groupIcon"></i></span><span class="plan-group-heading">@kindText[k]<small>@(k == "Essential" ? "Food, fare and load come first" : k == "Set aside" ? "Set aside a little each month" : k == "Goal" ? "Shared by priority" : k == "Flexible" ? "What is left after needs and goals" : kindText[k])</small></span><strong class="plan-group-total">PHP @lines.Sum(l => l.Amount).ToString("N0")</strong>@if (plan.MonthlyIncome > 0) { <span class="plan-group-percent">@((int)Math.Round(lines.Sum(l => l.Amount) / plan.MonthlyIncome * 100m))%</span> }</h2>
+            <ul>
+                @foreach (var line in lines)
+                {
+                    string lineIcon = line.Name.Contains("food", StringComparison.OrdinalIgnoreCase) ? "bi-cup-hot-fill" : line.Name.Contains("transport", StringComparison.OrdinalIgnoreCase) ? "bi-bus-front-fill" : line.Name.Contains("internet", StringComparison.OrdinalIgnoreCase) || line.Name.Contains("load", StringComparison.OrdinalIgnoreCase) ? "bi-wifi" : line.Name.Contains("school", StringComparison.OrdinalIgnoreCase) ? "bi-backpack-fill" : line.Name.Contains("birthday", StringComparison.OrdinalIgnoreCase) ? "bi-balloon-heart-fill" : line.Name.Contains("saving", StringComparison.OrdinalIgnoreCase) ? "bi-piggy-bank-fill" : line.Name.Contains("ipad", StringComparison.OrdinalIgnoreCase) || line.Name.Contains("laptop", StringComparison.OrdinalIgnoreCase) ? "bi-tablet-fill" : "bi-tag-fill";
+                    <li><span class="plan-line-icon"><i class="bi @lineIcon"></i></span><div><strong>@line.Name</strong><small>@line.Reason</small></div><span class="plan-line-amount">PHP @line.Amount.ToString("N0")</span></li>
+                }
+            </ul>
+        </section>
+    }
+</div>
 
 <section class="app-card mt-4" id="needs">
     <h2 class="card-title-sm">Yearly needs</h2>

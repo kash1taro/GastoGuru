@@ -60,7 +60,7 @@ public class GoalsModel : PageModel
         }
     }
 
-    public IActionResult OnPostAdd(string? name, decimal? price, string? paymentType, decimal? downPayment, int? months, decimal? rate, int? priority)
+    public IActionResult OnPostAdd(string? name, decimal? price, string? paymentType, decimal? downPayment, int? months, decimal? rate, int? priority, DateTime? targetDate)
     {
         string clean = (name ?? string.Empty).Trim();
         if (clean.Length == 0 || clean.Length > 60 || price == null || price <= 0 || price > 100000000)
@@ -87,6 +87,12 @@ public class GoalsModel : PageModel
             }
         }
 
+        if (targetDate.HasValue && targetDate.Value.Date < DateTime.Today)
+        {
+            ErrorMessage = "Choose a goal date that is today or later.";
+            return RedirectToPage();
+        }
+
         _db.Goals.Add(new Goal
         {
             UserId = GetUserId(),
@@ -96,7 +102,8 @@ public class GoalsModel : PageModel
             DownPayment = paymentType == "Installment" ? Math.Round(downPayment ?? 0, 2) : 0,
             InstallmentMonths = paymentType == "Installment" ? (months ?? 12) : 12,
             InterestRatePerYear = paymentType == "Installment" ? Math.Round(rate ?? 0, 2) : 0,
-            Priority = Math.Clamp(priority ?? 2, 1, 3)
+            Priority = Math.Clamp(priority ?? 2, 1, 3),
+            TargetDate = targetDate?.Date
         });
         _db.SaveChanges();
         SuccessMessage = "Goal \"" + clean + "\" added.";
@@ -153,6 +160,25 @@ public class GoalsModel : PageModel
         _db.SaveChanges();
 
         SuccessMessage = "Added PHP " + value.ToString("N0") + " to " + goal.Name + ".";
+        return RedirectToPage();
+    }
+
+    public IActionResult OnPostTargetDate(int id, DateTime? targetDate)
+    {
+        Goal? goal = FindMyGoal(id);
+        if (goal == null) return NotFound();
+
+        if (targetDate.HasValue && targetDate.Value.Date < DateTime.Today)
+        {
+            ErrorMessage = "Choose a goal date that is today or later.";
+            return RedirectToPage();
+        }
+
+        goal.TargetDate = targetDate?.Date;
+        _db.SaveChanges();
+        SuccessMessage = targetDate.HasValue
+            ? "Target date updated for " + goal.Name + "."
+            : "Target date cleared for " + goal.Name + ".";
         return RedirectToPage();
     }
 
