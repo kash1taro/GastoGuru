@@ -11,10 +11,7 @@
         <h1>Let’s set up your budget</h1>
         <p>Four quick steps. You can change everything later on your Profile, Goals and Smart budget pages.</p>
         <ol class="ob-steps" aria-label="Progress">
-            <li class="is-on">Income</li>
-            <li>Savings</li>
-            <li>Goals</li>
-            <li>Needs</li>
+            <li class="is-on">Income</li><li>Savings</li><li>Goals</li><li>Needs</li>
         </ol>
     </header>
 
@@ -49,19 +46,13 @@
                 <div class="col-12 col-md-6" id="obMonthDay">
                     <label class="form-label" for="DayOfMonth">Day you receive it</label>
                     <select asp-for="DayOfMonth" class="form-select">
-                        @for (int d = 1; d <= 28; d++)
-                        {
-                            <option value="@d">@d</option>
-                        }
+                        @for (int d = 1; d <= 28; d++) { <option value="@d">@d</option> }
                     </select>
                 </div>
                 <div class="col-12 col-md-6" id="obWeekDay">
                     <label class="form-label" for="DayOfWeek">Day you receive it</label>
                     <select asp-for="DayOfWeek" class="form-select">
-                        @for (int w = 0; w < 7; w++)
-                        {
-                            <option value="@w">@weekDays[w]</option>
-                        }
+                        @for (int w = 0; w < 7; w++) { <option value="@w">@weekDays[w]</option> }
                     </select>
                 </div>
             </div>
@@ -77,8 +68,9 @@
                     <input asp-for="DisplayName" class="form-control" maxlength="60" placeholder="Optional" />
                 </div>
                 <div class="col-12 col-md-6">
-                    <label class="form-label" for="Savings">Amount to save every payout (PHP)</label>
+                    <label class="form-label" for="Savings">General savings every payout (PHP)</label>
                     <input asp-for="Savings" type="number" min="0" max="1000000" step="0.01" class="form-control" placeholder="Optional, e.g. 200" />
+                    <small class="text-muted">Kept out of your spending money. Goals, in the next step, are for specific things you want to buy.</small>
                 </div>
             </div>
         </section>
@@ -139,10 +131,7 @@
                     <input type="hidden" asp-for="Needs[i].Name" />
                     <input type="hidden" asp-for="Needs[i].Category" />
                     <select asp-for="Needs[i].Month" class="form-select" aria-label="Month">
-                        @for (int m = 1; m <= 12; m++)
-                        {
-                            <option value="@m">@months[m - 1]</option>
-                        }
+                        @for (int m = 1; m <= 12; m++) { <option value="@m">@months[m - 1]</option> }
                     </select>
                     <input asp-for="Needs[i].Amount" type="number" min="1" max="10000000" step="0.01" class="form-control" aria-label="Amount in PHP" />
                 </div>
@@ -162,76 +151,76 @@
 </div>
 
 @section Scripts {
-    <script>
-        (function() {
-            var panels = document.querySelectorAll(".ob-panel");
-            var dots = document.querySelectorAll(".ob-steps li");
-            var back = document.getElementById("obBack"), next = document.getElementById("obNext"), finish = document.getElementById("obFinish");
-            var form = document.getElementById("obForm");
-            var step = 0;
+<script>
+(function () {
+    var panels = document.querySelectorAll(".ob-panel");
+    var dots = document.querySelectorAll(".ob-steps li");
+    var back = document.getElementById("obBack"), next = document.getElementById("obNext"), finish = document.getElementById("obFinish");
+    var form = document.getElementById("obForm");
+    var step = 0;
 
-            function show(i) {
-                step = i;
-                panels.forEach(function(p, n) { p.hidden = n !== i; });
-                dots.forEach(function(d, n) { d.classList.toggle("is-on", n <= i); });
-                back.hidden = i === 0;
-                next.hidden = i === panels.length - 1;
-                finish.hidden = i !== panels.length - 1;
-                var h = panels[i].querySelector("h2"); if (h) { h.setAttribute("tabindex", "-1"); h.focus(); }
-            }
+    function show(i) {
+        step = i;
+        panels.forEach(function (p, n) { p.hidden = n !== i; });
+        dots.forEach(function (d, n) { d.classList.toggle("is-on", n <= i); });
+        back.hidden = i === 0;
+        next.hidden = i === panels.length - 1;
+        finish.hidden = i !== panels.length - 1;
+        var h = panels[i].querySelector("h2"); if (h) { h.setAttribute("tabindex", "-1"); h.focus(); }
+    }
 
-            // Skips fields the user can't see or doesn't use: installment fields of a cash goal, amounts of unchecked needs
-            function isSkipped(f) {
-                var box = f.closest(".ob-install");
-                if (box && box.hidden) return true;
-                var need = f.closest(".ob-need");
-                if (need && !need.querySelector("input[type=checkbox]").checked) return true;
-                return false;
-            }
+    // Skips fields the user can't see or doesn't use: installment fields of a cash goal, amounts of unchecked needs
+    function isSkipped(f) {
+        var box = f.closest(".ob-install");
+        if (box && box.hidden) return true;
+        var need = f.closest(".ob-need");
+        if (need && !need.querySelector("input[type=checkbox]").checked) return true;
+        return false;
+    }
 
-            // Uses the min, max and required rules on each input. Returns false and points at the first wrong field.
-            function validate(i) {
-                var fields = panels[i].querySelectorAll("input");
-                var bad = null;
-                fields.forEach(function(f) {
-                    f.classList.remove("is-invalid");
-                    if (!bad && !isSkipped(f) && !f.checkValidity()) bad = f;
-                });
-                if (!bad) return true;
-                if (step !== i) show(i);
-                bad.classList.add("is-invalid");
-                bad.reportValidity();
-                return false;
-            }
+    // Uses the min, max and required rules on each input. Returns false and points at the first wrong field.
+    function validate(i) {
+        var fields = panels[i].querySelectorAll("input");
+        var bad = null;
+        fields.forEach(function (f) {
+            f.classList.remove("is-invalid");
+            if (!bad && !isSkipped(f) && !f.checkValidity()) bad = f;
+        });
+        if (!bad) return true;
+        if (step !== i) show(i);
+        bad.classList.add("is-invalid");
+        bad.reportValidity();
+        return false;
+    }
 
-            next.addEventListener("click", function() { if (validate(step)) show(step + 1); });
-            back.addEventListener("click", function() { show(step - 1); });
-            form.addEventListener("submit", function(e) {
-                for (var i = 0; i < panels.length; i++) {
-                    if (!validate(i)) { e.preventDefault(); return; }
-                }
-            });
-            panels.forEach(function(p) {
-                p.addEventListener("input", function(e) { e.target.classList.remove("is-invalid"); });
-            });
+    next.addEventListener("click", function () { if (validate(step)) show(step + 1); });
+    back.addEventListener("click", function () { show(step - 1); });
+    form.addEventListener("submit", function (e) {
+        for (var i = 0; i < panels.length; i++) {
+            if (!validate(i)) { e.preventDefault(); return; }
+        }
+    });
+    panels.forEach(function (p) {
+        p.addEventListener("input", function (e) { e.target.classList.remove("is-invalid"); });
+    });
 
-            show(@Model.ErrorStep);
+    show(@Model.ErrorStep);
 
-            var freq = document.getElementById("Frequency"), amt = document.getElementById("Amount");
-            function updateIncome() {
-                var f = freq.value, a = parseFloat(amt.value) || 0;
-                var m = f === "Daily" ? a * 30 : f === "Weekly" ? a * 52 / 12 : f === "SemiMonth" ? a * 2 : a;
-                document.getElementById("obMonthly").textContent = "PHP " + m.toLocaleString("en-PH", { maximumFractionDigits: 0 });
-                document.getElementById("obMonthDay").hidden = f !== "Monthly";
-                document.getElementById("obWeekDay").hidden = f !== "Weekly";
-            }
-            freq.addEventListener("change", updateIncome); amt.addEventListener("input", updateIncome); updateIncome();
+    var freq = document.getElementById("Frequency"), amt = document.getElementById("Amount");
+    function updateIncome() {
+        var f = freq.value, a = parseFloat(amt.value) || 0;
+        var m = f === "Daily" ? a * 30 : f === "Weekly" ? a * 52 / 12 : f === "SemiMonth" ? a * 2 : a;
+        document.getElementById("obMonthly").textContent = "PHP " + m.toLocaleString("en-PH", { maximumFractionDigits: 0 });
+        document.getElementById("obMonthDay").hidden = f !== "Monthly";
+        document.getElementById("obWeekDay").hidden = f !== "Weekly";
+    }
+    freq.addEventListener("change", updateIncome); amt.addEventListener("input", updateIncome); updateIncome();
 
-            document.querySelectorAll(".ob-goal").forEach(function(g) {
-                var sel = g.querySelector(".ob-pay"), box = g.querySelector(".ob-install");
-                function sync() { box.hidden = sel.value !== "Installment"; }
-                sel.addEventListener("change", sync); sync();
-            });
-        })();
-    </script>
+    document.querySelectorAll(".ob-goal").forEach(function (g) {
+        var sel = g.querySelector(".ob-pay"), box = g.querySelector(".ob-install");
+        function sync() { box.hidden = sel.value !== "Installment"; }
+        sel.addEventListener("change", sync); sync();
+    });
+})();
+</script>
 }

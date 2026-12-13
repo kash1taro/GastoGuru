@@ -123,6 +123,20 @@ public class GoalsModel : PageModel
         }
 
         decimal value = Math.Round(amount.Value, 2);
+
+        // No point saving more than the goal costs
+        decimal room = goal.Price - goal.SavedSoFar;
+        if (room <= 0)
+        {
+            ErrorMessage = goal.Name + " is already fully saved.";
+            return RedirectToPage();
+        }
+        if (value > room)
+        {
+            ErrorMessage = "You only need PHP " + room.ToString("N0") + " more for " + goal.Name + ".";
+            return RedirectToPage();
+        }
+
         goal.SavedSoFar += value;
         _db.GoalEntries.Add(new GoalEntry { GoalId = goal.Id, UserId = GetUserId(), Amount = value });
         _db.SaveChanges();

@@ -16,7 +16,7 @@
     int pct = 0;
     if (budget > 0)
     {
-        pct = (int)Math.Round((double)(Model.Spent / budget) * 100);
+        pct = (int)Math.Round((double)((Model.Spent + Model.GoalSaved) / budget) * 100);
     }
     if (pct > 100)
     {
@@ -130,7 +130,7 @@
                 <i class="bi bi-piggy-bank-fill"></i>
                 <span class="tile-label">Remaining</span>
                 <span class="tile-value">PHP @Model.Remaining.ToString("N2")</span>
-                <span class="tile-note">after savings goal</span>
+                <span class="tile-note">after savings and goals</span>
             </div>
             <div class="tile tile-purple">
                 <i class="bi bi-calendar-event-fill"></i>
@@ -179,8 +179,9 @@
                     </select>
                 </div>
                 <div class="col-12 col-md-6">
-                    <label class="form-label" for="savings">Savings goal per period (PHP, optional)</label>
+                    <label class="form-label" for="savings">General savings each period (PHP, optional)</label>
                     <input id="savings" name="savings" type="number" step="0.01" min="0" max="1000000" class="form-control" value="@Model.SavingsGoal.ToString("0.##", inv)" />
+                    <small class="text-muted">Kept out of your spending money. Separate from Goals, which are specific things you save up to buy.</small>
                 </div>
             </div>
             <button type="submit" class="btn btn-primary mt-3"><i class="bi bi-check-lg"></i> Save allowance</button>

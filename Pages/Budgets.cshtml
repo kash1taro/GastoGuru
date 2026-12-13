@@ -48,6 +48,13 @@
     </div>
 
     <form method="post" asp-page-handler="Save">
+        @if (Model.MonthlyBudget > 0)
+        {
+            <div class="bc-total" id="bcTotal" data-budget="@Model.MonthlyBudget.ToString(System.Globalization.CultureInfo.InvariantCulture)">
+                <span>Total limits <strong id="bcSum">PHP 0</strong> of your monthly budget <strong>PHP @Model.MonthlyBudget.ToString("N0")</strong></span>
+                <small id="bcMsg"></small>
+            </div>
+        }
         <div class="bc-grid">
             @foreach (var row in Model.Rows)
             {
@@ -185,4 +192,25 @@
         </ul>
     </div>
 </section>
-
+@section Scripts {
+    <script>
+        (function() {
+            var box = document.getElementById("bcTotal");
+            if (!box) return;
+            var budget = parseFloat(box.dataset.budget);
+            var inputs = document.querySelectorAll(".bc-input input");
+            function update() {
+                var sum = 0;
+                inputs.forEach(function(i) { var v = parseFloat(i.value); if (v > 0) sum += v; });
+                document.getElementById("bcSum").textContent = "PHP " + Math.round(sum).toLocaleString("en-PH");
+                var over = sum > budget;
+                box.classList.toggle("is-over", over);
+                document.getElementById("bcMsg").textContent = over
+                    ? "Over by PHP " + Math.round(sum - budget).toLocaleString("en-PH") + ". Lower some limits to save."
+                    : "Within your budget.";
+            }
+            inputs.forEach(function(i) { i.addEventListener("input", update); });
+            update();
+        })();
+    </script>
+}

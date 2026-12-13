@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using GastoGuru.Data;
 using GastoGuru.Services;
 using Microsoft.EntityFrameworkCore;
@@ -48,7 +48,7 @@ public class BudgetAlertService : IBudgetAlertService
         if (spendable <= 0)
             return null;
 
-        // The allowance period follows the user's Daily, Weekly or Monthly setting
+        // The allowance period follows the user's Daily, Weekly, Twice a month or Monthly setting
         var frequency = AllowancePeriod.Normalize(profile.AllowanceFrequency);
         var periodStart = AllowancePeriod.GetStart(frequency, profile.ResetDay, today);
         var periodEnd = AllowancePeriod.GetNextReset(frequency, profile.ResetDay, today);
@@ -58,10 +58,18 @@ public class BudgetAlertService : IBudgetAlertService
             periodPhrase = "for today";
         else if (frequency == "Weekly")
             periodPhrase = "for this week";
+        else if (frequency == AllowancePeriod.SemiMonth)
+            periodPhrase = "for this cutoff";
 
         var periodSpent = await _db.Expenses
             .Where(e => e.UserId == userId && e.SpentOn >= periodStart && e.SpentOn < periodEnd)
             .SumAsync(e => e.Amount, ct);
+
+        // Money moved into goals this period (minus money taken back) is not spending money anymore
+        var goalNet = await _db.GoalEntries
+            .Where(e => e.UserId == userId && e.CreatedAt >= periodStart && e.CreatedAt < periodEnd)
+            .SumAsync(e => (decimal?)e.Amount, ct) ?? 0m;
+        periodSpent += goalNet;
 
         var used = periodSpent / spendable;
 

@@ -49,6 +49,8 @@ public class BudgetsModel : PageModel
     public string MonthText { get; set; } = string.Empty;
     public int LimitCount { get; set; }
     public int EditingCategoryId { get; set; }
+    public decimal MonthlyBudget { get; set; }
+
 
     private string GetUserId()
     {
@@ -101,6 +103,14 @@ public class BudgetsModel : PageModel
             }
 
             newLimits[category.Name] = Math.Round(value, 2);
+        }
+
+        decimal monthlyBudget = GetMonthlyBudget(userId);
+        decimal totalLimits = newLimits.Values.Sum();
+        if (monthlyBudget > 0 && totalLimits > monthlyBudget)
+        {
+            ErrorMessage = "Your limits add up to PHP " + totalLimits.ToString("N0") + ", which is more than your monthly budget of PHP " + monthlyBudget.ToString("N0") + ". Lower some limits and save again.";
+            return RedirectToPage();
         }
 
         // Step 2: update, add or remove rows.
@@ -330,8 +340,17 @@ public class BudgetsModel : PageModel
         _db.CategoryBudgets.RemoveRange(query.ToList());
     }
 
+    private decimal GetMonthlyBudget(string userId)
+    {
+        UserProfile? profile = _db.UserProfiles.FirstOrDefault(p => p.UserId == userId);
+        if (profile == null || profile.MonthlyAllowance <= 0) return 0;
+        string f = AllowancePeriod.Normalize(profile.AllowanceFrequency);
+        return Math.Max(0, AllowancePeriod.ToMonthly(profile.MonthlyAllowance, f) - AllowancePeriod.ToMonthly(profile.SavingsGoal, f));
+    }
+
     private void LoadPage(string userId)
     {
+        MonthlyBudget = GetMonthlyBudget(userId);
         DateTime today = DateTime.Today;
         DateTime monthStart = new DateTime(today.Year, today.Month, 1);
         DateTime nextMonth = monthStart.AddMonths(1);

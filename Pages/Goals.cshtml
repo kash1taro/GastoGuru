@@ -2,25 +2,28 @@
 @model GastoGuru.Pages.GoalsModel
 
 @functions {
-    private static string Money(decimal amount)
+    private static string Money(decimal amount, bool signed = false)
     {
         string value = Math.Abs(amount).ToString(Math.Abs(amount) % 1 == 0 ? "N0" : "N2");
-        return (amount < 0 ? "−" : "") + "PHP " + value;
+        string sign = amount < 0 ? "−" : (signed && amount > 0 ? "+" : "");
+        return sign + "PHP " + value;
+    }
+
+    private static string Mo(int months)
+    {
+        return months + (months == 1 ? " month" : " months");
     }
 
     private static string MonthsLabel(int? months)
     {
-        int value = months ?? 0;
-        return value + (value == 1 ? " month" : " months");
+        return Mo(months ?? 0);
     }
 }
 
 @{
     ViewData["Title"] = "Goals";
 
-    var totalSaved = Model.Items.Sum(x => x.Goal.SavedSoFar);
-    var totalMonthly = Model.Items.Sum(x => x.Monthly);
-    var reachedCount = Model.Items.Count(x => x.Goal.Price > 0 && x.Goal.SavedSoFar >= x.Goal.Price);
+    decimal totalSaved = (from x in Model.Items select x.Goal.SavedSoFar).Sum();
     var featured = Model.Items.FirstOrDefault();
     var currentMonth = DateTime.Today.ToString("MMMM yyyy");
 }
@@ -38,7 +41,6 @@
         <div class="goals-month-pill">
             <i class="bi bi-calendar3"></i>
             <span>@currentMonth</span>
-            <i class="bi bi-chevron-down"></i>
         </div>
     </header>
 
@@ -54,17 +56,16 @@
     {
         <div class="budget-alert budget-warn goals-v2-notice">
             <i class="bi bi-exclamation-triangle"></i>
-            <span>Your needs are higher than your income this month. Review your <a asp-page="/Plan">Smart Budget</a> to adjust your plan.</span>
+            <span>Your needs are bigger than your income this month, so goals get nothing for now. Check your <a asp-page="/Plan">Smart Budget</a>.</span>
         </div>
     }
 
     @* Featured goal banner *@
     @if (featured != null)
     {
-        var g = featured.Goal;
-        var p = featured.Projection;
-        var percent = g.Price > 0 ? (int)Math.Clamp(g.SavedSoFar / g.Price * 100m, 0m, 100m) : 0;
-        var remaining = Math.Max(0m, g.Price - g.SavedSoFar);
+        var fg = featured.Goal;
+        var fp = featured.Projection;
+        int fpercent = fg.Price > 0 ? (int)Math.Clamp(fg.SavedSoFar / fg.Price * 100m, 0m, 100m) : 0;
 
         <section class="goals-featured">
             <div class="goals-featured-art" aria-hidden="true">
@@ -80,61 +81,38 @@
             </div>
 
             <div class="goals-featured-main">
-                <h2>@g.Name</h2>
-                <p class="goals-featured-description">Save up for your dream device.</p>
+                <h2>@fg.Name</h2>
+                <p class="goals-featured-description">@(fg.PaymentType == "Installment" ? "Paying in installments" : "Paying in straight cash")</p>
 
                 <div class="goals-feature-progress-row">
-                    <div class="goals-feature-progress"><span style="width:@percent%"></span></div>
-                    <strong>@percent%</strong>
+                    <div class="goals-feature-progress"><span style="width:@fpercent%"></span></div>
+                    <strong>@fpercent%</strong>
                 </div>
 
                 <div class="goals-feature-meta">
-                    <span><i class="bi bi-coin"></i> @Money(g.SavedSoFar) / @Money(g.Price)</span>
+                    <span><i class="bi bi-coin"></i> @Money(fg.SavedSoFar) / @Money(fg.Price)</span>
                     <span>
                         <i class="bi bi-calendar-check"></i>
-                        @(percent >= 100 ? "Goal achieved" : g.TargetDate.HasValue ? (g.TargetDate.Value.Date < DateTime.Today ? "Target date passed · " : "Target · ") + g.TargetDate.Value.ToString("MMM d, yyyy") : p.CashDate.HasValue ? MonthsLabel(p.CashMonths) + " left" : "Timeline unavailable")
+                        @(fpercent >= 100 ? "Goal achieved" : fg.TargetDate.HasValue ? (fg.TargetDate.Value.Date < DateTime.Today ? "Target date passed · " : "Target · ") + fg.TargetDate.Value.ToString("MMM d, yyyy") : fp.CashDate.HasValue ? MonthsLabel(fp.CashMonths) + " left" : "Timeline unavailable")
                     </span>
                 </div>
+
                 <div class="goals-card-actions goals-feature-actions">
                     @if (featured.Monthly > 0)
                     {
                         <form method="post" asp-page-handler="Deposit" class="goals-monthly-deposit">
-                            <input type="hidden" name="id" value="@g.Id" />
+                            <input type="hidden" name="id" value="@fg.Id" />
                             <input type="hidden" name="amount" value="@featured.Monthly.ToString(System.Globalization.CultureInfo.InvariantCulture)" />
                             <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> Add this month's @Money(featured.Monthly)</button>
                         </form>
                     }
                     <form method="post" asp-page-handler="Deposit" class="goals-inline-add">
-                        <input type="hidden" name="id" value="@g.Id" />
+                        <input type="hidden" name="id" value="@fg.Id" />
                         <input type="number" name="amount" min="0.01" max="100000000" step="0.01" class="form-control" placeholder="Other amount" aria-label="Other contribution amount" required />
                         <button type="submit" class="btn btn-light btn-sm">Add</button>
                     </form>
-                    <details class="goals-withdraw-details">
-                        <summary class="btn btn-light btn-sm"><i class="bi bi-arrow-up-right"></i> Withdraw</summary>
-                        <form method="post" asp-page-handler="Withdraw" class="goals-withdraw-form">
-                            <input type="hidden" name="id" value="@g.Id" />
-                            <input type="number" name="amount" min="0.01" max="@g.SavedSoFar.ToString(System.Globalization.CultureInfo.InvariantCulture)" step="0.01" class="form-control" placeholder="Amount to withdraw" required />
-                            <input type="text" name="reason" maxlength="60" class="form-control" placeholder="Reason (optional)" />
-                            <button type="submit" class="btn btn-primary btn-sm">Confirm withdrawal</button>
-                        </form>
-                    </details>
-                    @if (featured.History.Count > 0)
-                    {
-                        <form method="post" asp-page-handler="Undo">
-                            <input type="hidden" name="id" value="@g.Id" />
-                            <button type="submit" class="btn btn-light btn-sm"><i class="bi bi-arrow-counterclockwise"></i> Undo last</button>
-                        </form>
-                    }
-                    <form method="post" asp-page-handler="Switch">
-                        <input type="hidden" name="id" value="@g.Id" />
-                        <button type="submit" class="btn btn-light btn-sm"><i class="bi bi-arrow-left-right"></i> Switch to @(g.PaymentType == "Cash" ? "installment" : "cash")</button>
-                    </form>
-                    <form method="post" asp-page-handler="Delete" onsubmit="return confirm('Delete this goal and its savings history?');">
-                        <input type="hidden" name="id" value="@g.Id" />
-                        <button type="submit" class="btn btn-outline-danger btn-sm"><i class="bi bi-trash3"></i> Delete goal</button>
-                    </form>
                 </div>
-                <a class="goals-view-featured" href="#goal-@g.Id">View Details <i class="bi bi-arrow-right"></i></a>
+                <a class="goals-view-featured" href="#goal-@fg.Id">View Details <i class="bi bi-arrow-right"></i></a>
             </div>
 
             <aside class="goals-featured-overview">
@@ -207,11 +185,11 @@
                 {
                     var goal = item.Goal;
                     var projection = item.Projection;
-                    var pct = goal.Price > 0 ? (int)Math.Clamp(goal.SavedSoFar / goal.Price * 100m, 0m, 100m) : 0;
-                    var left = Math.Max(0m, goal.Price - goal.SavedSoFar);
-                    var complete = pct >= 100;
-                    var priority = goal.Priority == 1 ? "High priority" : goal.Priority == 3 ? "Low priority" : "Normal priority";
-                    var icon = goal.Name.Contains("travel", StringComparison.OrdinalIgnoreCase) || goal.Name.Contains("trip", StringComparison.OrdinalIgnoreCase)
+                    int pct = goal.Price > 0 ? (int)Math.Clamp(goal.SavedSoFar / goal.Price * 100m, 0m, 100m) : 0;
+                    decimal left = Math.Max(0m, goal.Price - goal.SavedSoFar);
+                    bool complete = pct >= 100;
+                    bool isInstall = goal.PaymentType == "Installment";
+                    string icon = goal.Name.Contains("travel", StringComparison.OrdinalIgnoreCase) || goal.Name.Contains("trip", StringComparison.OrdinalIgnoreCase)
                         ? "bi-airplane"
                         : goal.Name.Contains("school", StringComparison.OrdinalIgnoreCase) || goal.Name.Contains("tuition", StringComparison.OrdinalIgnoreCase)
                             ? "bi-mortarboard-fill"
@@ -271,12 +249,12 @@
                             }
                             <form method="post" asp-page-handler="Deposit" class="goals-inline-add">
                                 <input type="hidden" name="id" value="@goal.Id" />
-                                <input type="number" name="amount" min="0.01" max="100000000" step="0.01" class="form-control" placeholder="Other amount" aria-label="Other contribution amount" required />
+                                <input type="number" name="amount" min="0.01" max="100000000" step="0.01" class="form-control" placeholder="Other amount" aria-label="Amount to add to @goal.Name" required />
                                 <button type="submit" class="btn btn-light btn-sm">Add</button>
                             </form>
                             <details class="goals-withdraw-details">
                                 <summary class="btn btn-light btn-sm"><i class="bi bi-arrow-up-right"></i> Withdraw</summary>
-                                <form method="post" asp-page-handler="Withdraw" class="goals-withdraw-form">
+                                <form method="post" asp-page-handler="Withdraw" class="goals-withdraw-form" data-confirm="Take this money out of @goal.Name? Your date will move later.">
                                     <input type="hidden" name="id" value="@goal.Id" />
                                     <input type="number" name="amount" min="0.01" max="@goal.SavedSoFar.ToString(System.Globalization.CultureInfo.InvariantCulture)" step="0.01" class="form-control" placeholder="Amount to withdraw" required />
                                     <input type="text" name="reason" maxlength="60" class="form-control" placeholder="Reason (optional)" />
@@ -285,18 +263,19 @@
                             </details>
                             @if (item.History.Count > 0)
                             {
-                                <form method="post" asp-page-handler="Undo">
+                                var last = item.History[0];
+                                <form method="post" asp-page-handler="Undo" data-confirm="Undo your last entry (@Money(last.Amount, true))?">
                                     <input type="hidden" name="id" value="@goal.Id" />
                                     <button type="submit" class="btn btn-light btn-sm"><i class="bi bi-arrow-counterclockwise"></i> Undo last</button>
                                 </form>
                             }
                             <form method="post" asp-page-handler="Switch">
                                 <input type="hidden" name="id" value="@goal.Id" />
-                                <button type="submit" class="btn btn-light btn-sm"><i class="bi bi-arrow-left-right"></i> Switch to @(goal.PaymentType == "Cash" ? "installment" : "cash")</button>
+                                <button type="submit" class="btn btn-light btn-sm"><i class="bi bi-arrow-left-right"></i> Use @(isInstall ? "cash" : "installment")</button>
                             </form>
-                            <form method="post" asp-page-handler="Delete" onsubmit="return confirm('Delete this goal and its savings history?');">
+                            <form method="post" asp-page-handler="Delete" data-confirm="Delete the goal @goal.Name?">
                                 <input type="hidden" name="id" value="@goal.Id" />
-                                <button type="submit" class="btn btn-outline-danger btn-sm"><i class="bi bi-trash3"></i> Delete goal</button>
+                                <button type="submit" class="btn btn-outline-danger btn-sm"><i class="bi bi-trash3"></i> Delete</button>
                             </form>
                         </div>
 
@@ -311,62 +290,46 @@
                                     <input id="target-date-@goal.Id" name="targetDate" type="date" min="@DateTime.Today.ToString("yyyy-MM-dd")" value="@(goal.TargetDate?.ToString("yyyy-MM-dd"))" class="form-control" />
                                     <button type="submit" class="btn btn-light btn-sm">Save date</button>
                                 </form>
+
                                 <div class="goals-manage-price">
                                     <span>Target price</span><strong>@Money(goal.Price)</strong>
                                     <span>Still needed</span><strong>@Money(left)</strong>
                                     <span>Monthly budget plan</span><strong>@Money(item.Monthly)</strong>
                                 </div>
 
-                                <div class="goals-manage-actions">
-                                    @if (item.Monthly > 0)
-                                    {
-                                        <form method="post" asp-page-handler="Deposit">
-                                            <input type="hidden" name="id" value="@goal.Id" />
-                                            <input type="hidden" name="amount" value="@item.Monthly.ToString(System.Globalization.CultureInfo.InvariantCulture)" />
-                                            <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> Add this month’s @Money(item.Monthly)</button>
-                                        </form>
-                                    }
-                                    <form method="post" asp-page-handler="Deposit" class="goals-inline-add">
-                                        <input type="hidden" name="id" value="@goal.Id" />
-                                        <input type="number" name="amount" min="0.01" max="100000000" step="0.01" class="form-control" placeholder="Other amount (PHP)" aria-label="Other contribution amount" required />
-                                        <button type="submit" class="btn btn-light btn-sm">Add</button>
-                                    </form>
-                                    <details class="goals-withdraw-details">
-                                        <summary class="btn btn-light btn-sm"><i class="bi bi-arrow-up-right"></i> Withdraw</summary>
-                                        <form method="post" asp-page-handler="Withdraw" class="goals-withdraw-form">
-                                            <input type="hidden" name="id" value="@goal.Id" />
-                                            <input type="number" name="amount" min="0.01" max="@goal.SavedSoFar.ToString(System.Globalization.CultureInfo.InvariantCulture)" step="0.01" class="form-control" placeholder="Amount to withdraw" required />
-                                            <input type="text" name="reason" maxlength="60" class="form-control" placeholder="Reason (optional)" />
-                                            <button type="submit" class="btn btn-primary btn-sm">Confirm withdrawal</button>
-                                        </form>
-                                    </details>
-                                    @if (item.History.Count > 0)
-                                    {
-                                        <form method="post" asp-page-handler="Undo">
-                                            <input type="hidden" name="id" value="@goal.Id" />
-                                            <button type="submit" class="btn btn-light btn-sm"><i class="bi bi-arrow-counterclockwise"></i> Undo last</button>
-                                        </form>
-                                    }
-                                    <form method="post" asp-page-handler="Switch">
-                                        <input type="hidden" name="id" value="@goal.Id" />
-                                        <button type="submit" class="btn btn-light btn-sm"><i class="bi bi-arrow-left-right"></i> Switch to @(goal.PaymentType == "Cash" ? "installment" : "cash")</button>
-                                    </form>
-                                    <form method="post" asp-page-handler="Delete" onsubmit="return confirm('Delete this goal and its savings history?');">
-                                        <input type="hidden" name="id" value="@goal.Id" />
-                                        <button type="submit" class="btn btn-outline-danger btn-sm"><i class="bi bi-trash3"></i> Delete goal</button>
-                                    </form>
-                                </div>
-
-                                <div class="goals-payment-summary">
-                                    <div>
-                                        <span>Straight cash</span>
-                                        <strong>@(projection.CashDate.HasValue ? projection.CashDate.Value.ToString("MMMM yyyy") : "Not estimated")</strong>
-                                        <small>@(projection.CashDate.HasValue ? MonthsLabel(projection.CashMonths) + " of saving" : "Add a monthly plan to estimate")</small>
+                                <div class="goal-compare">
+                                    <div class="@(isInstall ? "goal-opt" : "goal-opt is-picked")">
+                                        <h3>Straight cash</h3>
+                                        @if (projection.CashDate.HasValue)
+                                        {
+                                            <p class="goal-when">@(projection.CashMonths == 0 ? "Ready now" : projection.CashDate.Value.ToString("MMMM yyyy"))</p>
+                                            <p>@Mo(projection.CashMonths ?? 0) of saving. You pay exactly PHP @goal.Price.ToString("N0").</p>
+                                            @if (projection.CashMonths > 1 && item.Monthly > 0)
+                                            {
+                                                decimal lastPart = projection.Remaining - (projection.CashMonths!.Value - 1) * item.Monthly;
+                                                <p>Last month you only need PHP @lastPart.ToString("N0").</p>
+                                            }
+                                        }
+                                        else
+                                        {
+                                            <p>Set an income to see the date.</p>
+                                        }
                                     </div>
-                                    <div>
-                                        <span>Installment · @goal.InstallmentMonths months</span>
-                                        <strong>@(projection.PaidOffDate.HasValue ? Money(projection.MonthlyPayment) + " / month" : "Not estimated")</strong>
-                                        <small>@(projection.PaidOffDate.HasValue ? "Total " + Money(projection.TotalCost) : "Review your installment settings")</small>
+                                    <div class="@(isInstall ? "goal-opt is-picked" : "goal-opt")">
+                                        <h3>Installment, @goal.InstallmentMonths months</h3>
+                                        @if (projection.PaidOffDate.HasValue)
+                                        {
+                                            <p class="goal-when">Take it home @(projection.MonthsToDownPayment == 0 ? "now" : "in " + Mo(projection.MonthsToDownPayment ?? 0))</p>
+                                            <p>Down PHP @goal.DownPayment.ToString("N0"), then PHP @projection.MonthlyPayment.ToString("N0") a month until @projection.PaidOffDate.Value.ToString("MMM yyyy"). Total PHP @projection.TotalCost.ToString("N0")@(projection.ExtraCost > 0 ? " (PHP " + projection.ExtraCost.ToString("N0") + " interest)" : "").</p>
+                                            @if (!projection.CanAffordMonthly)
+                                            {
+                                                <p class="goal-warn"><i class="bi bi-exclamation-triangle-fill"></i> The monthly payment is more than what your budget can give this goal.</p>
+                                            }
+                                        }
+                                        else
+                                        {
+                                            <p>Set an income to see the date.</p>
+                                        }
                                     </div>
                                 </div>
                             </div>
@@ -385,7 +348,7 @@
                                     {
                                         <li>
                                             <span><strong>@(string.IsNullOrWhiteSpace(entry.Note) ? (entry.Amount >= 0 ? "Savings contribution" : "Withdrawal") : entry.Note)</strong><small>@entry.CreatedAt.ToString("MMM d, yyyy")</small></span>
-                                            <b class="@(entry.Amount >= 0 ? "goals-positive" : "goals-negative")">@Money(entry.Amount)</b>
+                                            <b class="@(entry.Amount >= 0 ? "goals-positive" : "goals-negative")">@Money(entry.Amount, true)</b>
                                         </li>
                                     }
                                 </ul>

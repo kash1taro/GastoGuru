@@ -51,6 +51,7 @@ public class ProfileModel : PageModel
     public DateTime NextReset { get; set; }
     public decimal Spent { get; set; }
     public decimal Remaining { get; set; }
+    public decimal GoalSaved { get; set; }
 
     public void OnGet(string? edit, int? categoryId)
     {
@@ -383,6 +384,9 @@ public class ProfileModel : PageModel
                          select e.Amount;
         List<decimal> amounts = spentQuery.ToList();
         Spent = amounts.Sum();
-        Remaining = Allowance - SavingsGoal - Spent;
+        GoalSaved = _db.GoalEntries
+            .Where(e => e.UserId == userId && e.CreatedAt >= PeriodStart && e.CreatedAt < NextReset)
+            .Sum(e => (decimal?)e.Amount) ?? 0m;
+        Remaining = Allowance - SavingsGoal - Spent - GoalSaved;
     }
 }
