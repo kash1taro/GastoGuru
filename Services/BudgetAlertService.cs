@@ -77,7 +77,7 @@ public class BudgetAlertService : IBudgetAlertService
         {
             var over = periodSpent - spendable;
             return new BudgetAlert("danger",
-                $"You've used up your spendable budget {periodPhrase}. You're PHP {over.ToString("N2", inv)} over, which eats into your savings goal.");
+                $"You've used up your spendable budget {periodPhrase}{(goalNet > 0 ? " (including money moved to goals)" : "")}. You're PHP {over.ToString("N2", inv)} over, which eats into your savings goal.");
         }
 
         if (used >= WarnAt)

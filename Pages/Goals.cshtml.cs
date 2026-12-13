@@ -130,8 +130,26 @@ public class GoalsModel : PageModel
             return RedirectToPage();
         }
 
+        // Do not move more money into goals than is left to spend this period
+        string userId = GetUserId();
+        UserProfile? profile = _db.UserProfiles.FirstOrDefault(p => p.UserId == userId);
+        if (profile != null && profile.MonthlyAllowance > 0)
+        {
+            string frequency = AllowancePeriod.Normalize(profile.AllowanceFrequency);
+            DateTime start = AllowancePeriod.GetStart(frequency, profile.ResetDay, DateTime.Today);
+            DateTime end = AllowancePeriod.GetNextReset(frequency, profile.ResetDay, DateTime.Today);
+            decimal spent = _db.Expenses.Where(e => e.UserId == userId && e.SpentOn >= start && e.SpentOn < end).Sum(e => (decimal?)e.Amount) ?? 0m;
+            decimal moved = _db.GoalEntries.Where(e => e.UserId == userId && e.CreatedAt >= start && e.CreatedAt < end).Sum(e => (decimal?)e.Amount) ?? 0m;
+            decimal left = Math.Max(0, profile.MonthlyAllowance - profile.SavingsGoal - spent - moved);
+            if (value > left)
+            {
+                ErrorMessage = "You only have PHP " + left.ToString("N0") + " left " + AllowancePeriod.PeriodWord(frequency) + ", so adding PHP " + value.ToString("N0") + " would put you over budget.";
+                return RedirectToPage();
+            }
+        }
+
         goal.SavedSoFar += value;
-        _db.GoalEntries.Add(new GoalEntry { GoalId = goal.Id, UserId = GetUserId(), Amount = value });
+        _db.GoalEntries.Add(new GoalEntry { GoalId = goal.Id, UserId = userId, Amount = value });
         _db.SaveChanges();
 
         SuccessMessage = "Added PHP " + value.ToString("N0") + " to " + goal.Name + ".";
