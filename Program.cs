@@ -42,7 +42,8 @@ builder.Services.ConfigureApplicationCookie(options =>
 
 // ---------- Trained models (ML.NET), no generative AI ----------
 builder.Services.AddSingleton<KeywordCategorizer>();
-builder.Services.AddSingleton<ExpenseCategoryModel>();      // text classifier, trained at startup
+builder.Services.AddSingleton<ExpenseCategoryModel>();      // expense text classifier, trained at startup
+builder.Services.AddSingleton<IntentModel>();               // question intent classifier for Ask GastoGuru
 builder.Services.AddSingleton<SpendingForecaster>();        // SSA time-series forecaster
 builder.Services.AddScoped<ICategorizationService, MlCategorizationService>();
 builder.Services.AddScoped<BudgetPlannerService>();
@@ -87,6 +88,7 @@ var app = builder.Build();
 
 // Train the expense model once at startup (takes a few seconds)
 app.Services.GetRequiredService<ExpenseCategoryModel>().EnsureTrained();
+app.Services.GetRequiredService<IntentModel>().EnsureTrained();
 
 if (!app.Environment.IsDevelopment())
 {

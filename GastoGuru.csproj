@@ -17,13 +17,15 @@
     </PackageReference>
     <PackageReference Include="Microsoft.ML" Version="6.0.0" />
     <PackageReference Include="Microsoft.ML.TimeSeries" Version="6.0.0" />
-    <PackageReference Include="OpenAI" Version="2.15.0" />
   </ItemGroup>
 
   <ItemGroup>
     <None Update="MLData\expense_training.csv">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
+	<None Update="MLData\intent_training.csv">
+	    <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+	</None>
   </ItemGroup>
 
 </Project>
