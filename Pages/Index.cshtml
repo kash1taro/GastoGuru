@@ -1,5 +1,21 @@
 ﻿@page
 @model IndexModel
+@functions {
+    private static string IconFor(string? category)
+    {
+        string name = (category ?? string.Empty).ToLower();
+
+        if (name == "food") return "bi-cup-hot-fill";
+        if (name == "transport" || name == "transportation") return "bi-bus-front-fill";
+        if (name == "school supplies") return "bi-backpack-fill";
+        if (name == "load/internet") return "bi-wifi";
+        if (name == "entertainment") return "bi-controller";
+        if (name == "bills") return "bi-receipt";
+        if (name == "personal needs") return "bi-bag-heart-fill";
+        if (name == "others") return "bi-three-dots";
+        return "bi-tag-fill";
+    }
+}
 @{
     ViewData["Title"] = "Home";
     ViewData["Landing"] = User.Identity?.IsAuthenticated != true;
@@ -13,29 +29,38 @@
     if (isGuest)
     {
         <div class="notice">
-            You are using GastoGuru as a guest. Your data is saved only on this device and browser, and it is not backed up.
-            If you log out or clear your browser data, you will not be able to get it back.
-            <a asp-area="Identity" asp-page="/Account/Register">Create an account</a> to keep your future expenses safe on any device.
+            <i class="bi bi-info-circle-fill"></i>
+            <span>
+                You are using GastoGuru as a guest. Your data is saved only on this device and browser, and it is not backed up.
+                If you log out or clear your browser data, you will not be able to get it back.
+                <a asp-area="Identity" asp-page="/Account/Register">Create an account</a> to keep your future expenses safe on any device.
+            </span>
         </div>
     }
 
     @await Component.InvokeAsync("DashboardSummary")
-    @await Component.InvokeAsync("BudgetAlerts")
-    @await Component.InvokeAsync("SpendingProjection")
 
-    <div class="link-row mb-4">
-        <a asp-page="/Plan" class="link-card">
-            <span class="sec-icon sec-teal"><i class="bi bi-stars"></i></span>
-            <span><strong>Smart budget</strong><small>Your plan for this month</small></span>
+    <div class="hm-shortcuts">
+        <a asp-page="/Plan" class="hm-short">
+            <span class="hm-short-icon hm-teal"><i class="bi bi-stars"></i></span>
+            <span class="hm-short-text"><strong>Smart Budget</strong><small>Your plan for this month</small></span>
+            <i class="bi bi-chevron-right hm-short-go"></i>
         </a>
-        <a asp-page="/Goals" class="link-card">
-            <span class="sec-icon sec-amber"><i class="bi bi-flag-fill"></i></span>
-            <span><strong>Goals</strong><small>When you can buy it</small></span>
+        <a asp-page="/Goals" class="hm-short">
+            <span class="hm-short-icon hm-amber"><i class="bi bi-flag-fill"></i></span>
+            <span class="hm-short-text"><strong>Goals</strong><small>When you can buy it</small></span>
+            <i class="bi bi-chevron-right hm-short-go"></i>
         </a>
     </div>
 
-    <div class="app-card mb-4">
-        <h2 class="card-title-sm">Add an expense</h2>
+    @await Component.InvokeAsync("BudgetAlerts")
+    @await Component.InvokeAsync("SpendingProjection")
+
+    <div class="hm-card">
+        <div class="hm-card-head">
+            <span class="hm-head-icon hm-green"><i class="bi bi-plus-lg"></i></span>
+            <h2>Add an Expense</h2>
+        </div>
         <form method="post">
             <div class="row g-3 align-items-end">
                 <div class="col-6 col-md-2">
@@ -51,7 +76,7 @@
                 <div class="col-6 col-md-3">
                     <label asp-for="Category" class="form-label"></label>
                     <select asp-for="Category" class="form-select">
-                        <option value="">Auto (AI)</option>
+                        <option value="">Auto</option>
                         @await Component.InvokeAsync("CategoryOptions", new { selected = Model.Category })
                     </select>
                 </div>
@@ -67,38 +92,45 @@
         </form>
     </div>
 
-    <div class="app-card">
-        <div class="d-flex justify-content-between align-items-center mb-2">
-            <h2 class="card-title-sm mb-0">Recent expenses</h2>
+    <div class="hm-card">
+        <div class="hm-card-head hm-between">
+            <div class="hm-card-title">
+                <span class="hm-head-icon hm-green"><i class="bi bi-receipt-cutoff"></i></span>
+                <h2>Recent Expenses</h2>
+            </div>
             @if (Model.ExpenseList.Count > 0)
             {
-                <a asp-page="/Export" class="btn btn-soft btn-sm">Export CSV</a>
+                <a asp-page="/Export" class="btn btn-soft btn-sm"><i class="bi bi-download"></i>Export CSV</a>
             }
         </div>
 
         @if (Model.ExpenseList.Count == 0)
         {
-            <p class="empty-state">No expenses yet. Add your first one above.</p>
+            <div class="hm-empty">
+                <i class="bi bi-journal-plus"></i>
+                <p>No expenses yet. Add your first one above.</p>
+            </div>
         }
         else
         {
-            <ul class="expense-list">
+            <ul class="hm-list">
                 @foreach (var item in Model.ExpenseList)
                 {
                     string color = Model.CategoryColors.TryGetValue(item.Category, out var c) ? c : "#9aa8ae";
-                    <li class="expense-item">
-                        <div class="expense-main">
-                            <div class="expense-note">@item.Note</div>
-                            <div class="expense-meta">
-                                <span class="cat" style="background-color:@(color)33; color:color-mix(in srgb, @color 55%, black)">@item.Category</span>
+                    <li class="hm-item" style="--c:@color">
+                        <span class="hm-chip"><i class="bi @IconFor(item.Category)"></i></span>
+                        <div class="hm-main">
+                            <div class="hm-note">@item.Note</div>
+                            <div class="hm-meta">
+                                <span class="hm-pill">@item.Category</span>
                                 <span>@item.SpentOn.ToString("MMM d, yyyy")</span>
                             </div>
                         </div>
-                        <div class="expense-side">
-                            <span class="amount">PHP @item.Amount.ToString("N2")</span>
-                            <a asp-page="/Edit" asp-route-id="@item.Id" class="btn-edit">Edit</a>
+                        <div class="hm-side">
+                            <span class="hm-amount">PHP @item.Amount.ToString("N2")</span>
+                            <a asp-page="/Edit" asp-route-id="@item.Id" class="hm-ib" title="Edit"><i class="bi bi-pencil-fill"></i></a>
                             <form method="post" asp-page-handler="Delete" asp-route-id="@item.Id">
-                                <button type="submit" class="btn-delete">Delete</button>
+                                <button type="submit" class="hm-ib hm-ib-danger" title="Delete"><i class="bi bi-trash3-fill"></i></button>
                             </form>
                         </div>
                     </li>
@@ -173,50 +205,50 @@ else
     @if (User.Identity?.IsAuthenticated != true)
     {
         <script>
-        (function () {
-            var inc = document.getElementById("rcIncome"), price = document.getElementById("rcPrice"), share = document.getElementById("rcShare");
-            var fmt = function (n) { return "PHP " + Math.round(n).toLocaleString("en-PH"); };
+            (function () {
+                var inc = document.getElementById("rcIncome"), price = document.getElementById("rcPrice"), share = document.getElementById("rcShare");
+                var fmt = function (n) { return "PHP " + Math.round(n).toLocaleString("en-PH"); };
 
-            // Only allow plain positive numbers: block -, +, e and E
-            [inc, price].forEach(function (el) {
-                el.addEventListener("keydown", function (e) {
-                    if (["-", "+", "e", "E"].indexOf(e.key) !== -1) e.preventDefault();
+                // Only allow plain positive numbers: block -, +, e and E
+                [inc, price].forEach(function (el) {
+                    el.addEventListener("keydown", function (e) {
+                        if (["-", "+", "e", "E"].indexOf(e.key) !== -1) e.preventDefault();
+                    });
                 });
-            });
 
-            // Reads a field; negative, empty or too big values count as not entered
-            function read(el) {
-                var v = parseFloat(el.value);
-                var ok = !isNaN(v) && v > 0 && v <= parseFloat(el.max);
-                el.setAttribute("aria-invalid", el.value !== "" && !ok ? "true" : "false");
-                el.closest(".rc-field").classList.toggle("is-bad", el.value !== "" && !ok);
-                return ok ? v : 0;
-            }
-
-            function update() {
-                var i = read(inc), p = read(price), s = parseInt(share.value, 10);
-                var monthly = i * s / 100;
-                document.getElementById("rcShareOut").textContent = s + "% (" + fmt(monthly) + ")";
-                var cash = document.getElementById("rcCash"), instEl = document.getElementById("rcInst"), note = document.getElementById("rcNote");
-
-                if (i <= 0 || p <= 0) {
-                    cash.textContent = "–";
-                    instEl.textContent = "–";
-                    note.textContent = "Enter your allowance and a price above 0.";
-                    return;
+                // Reads a field; negative, empty or too big values count as not entered
+                function read(el) {
+                    var v = parseFloat(el.value);
+                    var ok = !isNaN(v) && v > 0 && v <= parseFloat(el.max);
+                    el.setAttribute("aria-invalid", el.value !== "" && !ok ? "true" : "false");
+                    el.closest(".rc-field").classList.toggle("is-bad", el.value !== "" && !ok);
+                    return ok ? v : 0;
                 }
 
-                var months = Math.ceil(p / monthly), d = new Date(); d.setMonth(d.getMonth() + months);
-                cash.textContent = "by " + d.toLocaleDateString("en-PH", { month: "short", year: "numeric" }) + " (" + months + " mo)";
-                var inst = p / 12;
-                instEl.textContent = fmt(inst) + " a month";
-                note.textContent = monthly >= inst
-                    ? "Your monthly saving covers the installment."
-                    : "Short by " + fmt(inst - monthly) + " a month for the installment.";
-            }
-            [inc, price, share].forEach(function (el) { el.addEventListener("input", update); });
-            update();
-        })();
+                function update() {
+                    var i = read(inc), p = read(price), s = parseInt(share.value, 10);
+                    var monthly = i * s / 100;
+                    document.getElementById("rcShareOut").textContent = s + "% (" + fmt(monthly) + ")";
+                    var cash = document.getElementById("rcCash"), instEl = document.getElementById("rcInst"), note = document.getElementById("rcNote");
+
+                    if (i <= 0 || p <= 0) {
+                        cash.textContent = "–";
+                        instEl.textContent = "–";
+                        note.textContent = "Enter your allowance and a price above 0.";
+                        return;
+                    }
+
+                    var months = Math.ceil(p / monthly), d = new Date(); d.setMonth(d.getMonth() + months);
+                    cash.textContent = "by " + d.toLocaleDateString("en-PH", { month: "short", year: "numeric" }) + " (" + months + " mo)";
+                    var inst = p / 12;
+                    instEl.textContent = fmt(inst) + " a month";
+                    note.textContent = monthly >= inst
+                        ? "Your monthly saving covers the installment."
+                        : "Short by " + fmt(inst - monthly) + " a month for the installment.";
+                }
+                [inc, price, share].forEach(function (el) { el.addEventListener("input", update); });
+                update();
+            })();
         </script>
     }
 }

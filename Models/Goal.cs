@@ -38,5 +38,8 @@ public class Goal
     // 1 = high, 2 = normal, 3 = low
     public int Priority { get; set; } = 2;
 
+    // Optional date the user wants to finish saving by.
+    public DateTime? TargetDate { get; set; }
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }

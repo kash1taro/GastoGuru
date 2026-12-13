@@ -1,5 +1,4 @@
 @page
-@using GastoGuru.Models
 @using GastoGuru.Services
 @model GastoGuru.Pages.ProfileModel
 @{
@@ -104,62 +103,6 @@
             </form>
         </section>
     }
-
-    <section id="categories" class="app-card">
-        <div class="sec-head">
-            <span class="sec-icon sec-purple"><i class="bi bi-tags-fill"></i></span>
-            <div>
-                <h2 class="sec-title">Manage categories</h2>
-                <p class="sec-sub">Create your own categories and pick a color for each one.</p>
-            </div>
-        </div>
-
-        <form method="post" asp-page-handler="AddCategory" class="cat-add">
-            <input type="color" name="color" value="#8a63d2" class="color-input" title="Pick a color" />
-            <input type="text" name="name" class="form-control" maxlength="50" placeholder="New category name" required />
-            <button type="submit" class="btn btn-primary"><i class="bi bi-plus-lg"></i> Add</button>
-        </form>
-
-        <ul class="cat-list">
-            @foreach (Category c in Model.Categories)
-            {
-                bool isOthers = CategoryService.IsOthers(c.Name);
-                int used = Model.UsageByName.ContainsKey(c.Name) ? Model.UsageByName[c.Name] : 0;
-
-                if (Model.EditingCategoryId == c.Id)
-                {
-                    <li class="cat-row">
-                        <form method="post" asp-page-handler="UpdateCategory" class="cat-edit">
-                            <input type="hidden" name="id" value="@c.Id" />
-                            <input type="color" name="color" value="@c.Color" class="color-input" />
-                            <input type="text" name="name" value="@c.Name" maxlength="50" class="form-control" readonly="@isOthers" required />
-                            <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-check-lg"></i> Save</button>
-                            <a class="btn btn-soft btn-sm" asp-page="/Profile" asp-fragment="categories">Cancel</a>
-                        </form>
-                    </li>
-                }
-                else
-                {
-                    <li class="cat-row">
-                        <div class="cat-info">
-                            <span><span class="cat-pill" style="--c:@c.Color"><i class="bi bi-tag-fill"></i> @c.Name</span></span>
-                            <span class="cat-used">@used expense(s)@(c.IsDefault ? " - default" : "")</span>
-                        </div>
-                        <div class="cat-actions">
-                            <a class="icon-btn" title="Edit" asp-page="/Profile" asp-route-categoryId="@c.Id" asp-fragment="categories"><i class="bi bi-pencil-fill"></i></a>
-                            @if (!isOthers)
-                            {
-                                <form method="post" asp-page-handler="DeleteCategory" data-confirm="Delete the category @(c.Name)? @(used) expense(s) that use it will be moved to Others. Your expense records are kept.">
-                                    <input type="hidden" name="id" value="@c.Id" />
-                                    <button type="submit" class="icon-btn icon-danger" title="Delete"><i class="bi bi-trash3-fill"></i></button>
-                                </form>
-                            }
-                        </div>
-                    </li>
-                }
-            }
-        </ul>
-    </section>
 
     <section id="allowance" class="app-card">
         <div class="sec-head">

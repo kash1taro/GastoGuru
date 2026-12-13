@@ -1,4 +1,16 @@
-﻿<!DOCTYPE html>
+﻿@functions {
+    private string Active(string page)
+    {
+        string current = (ViewContext.RouteData.Values["page"]?.ToString() ?? string.Empty).ToLower();
+        return current == page.ToLower() ? "active" : "";
+    }
+}
+@{
+    bool isAuth = User.Identity?.IsAuthenticated == true;
+    string accountName = User.Identity?.Name ?? string.Empty;
+    string initial = accountName.Length > 0 ? accountName.Substring(0, 1).ToUpper() : "G";
+}
+<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8" />
@@ -10,61 +22,88 @@
     <link rel="stylesheet" href="~/GastoGuru.styles.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/gastoguru-v2.css" asp-append-version="true" />
 </head>
-<body>
-    <header>
-        <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
-            <div class="container">
-                <a class="navbar-brand" asp-area="" asp-page="/Index"><i class="bi bi-wallet2 me-2"></i>GastoGuru</a>
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
-                        aria-expanded="false" aria-label="Toggle navigation">
-                    <span class="navbar-toggler-icon"></span>
-                </button>
-                <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
-                    <ul class="navbar-nav flex-grow-1">
-                        <li class="nav-item">
-                            <a class="nav-link" asp-area="" asp-page="/Index"><i class="bi bi-house-fill"></i>Home</a>
-                        </li>
-                        @if (User.Identity?.IsAuthenticated == true)
-                        {
-                            <li class="nav-item">
-                                <a class="nav-link" asp-area="" asp-page="/Reports"><i class="bi bi-bar-chart-line-fill"></i>Reports</a>
-                            </li>
-                            <li class="nav-item">
-                                <a class="nav-link" asp-area="" asp-page="/Insights"><i class="bi bi-lightbulb-fill"></i>Insights</a>
-                            </li>
-                            <li class="nav-item">
-                                <a class="nav-link" asp-area="" asp-page="/Ask"><i class="bi bi-chat-dots-fill"></i>Ask GastoGuru</a>
-                            </li>
-                            <li class="nav-item">
-                                 <a class="nav-link" asp-area="" asp-page="/Budgets"><i class="bi bi-piggy-bank-fill"></i>Budgets</a>
-                            </li>
-                            <li class="nav-item">
-                                <a class="nav-link" asp-area="" asp-page="/Plan"><i class="bi bi-stars"></i>Smart budget</a>
-                            </li>
-                            <li class="nav-item">
-                                <a class="nav-link" asp-area="" asp-page="/Goals"><i class="bi bi-flag-fill"></i>Goals</a>
-                            </li>
-                        }
-                        <li class="nav-item">
-                            <a class="nav-link" asp-area="" asp-page="/Privacy"><i class="bi bi-shield-check"></i>Privacy</a>
-                        </li>
-                    </ul>
-                    <partial name="_LoginPartial" />
-                </div>
-            </div>
-        </nav>
-    </header>
-    <div class="container">
-        <main role="main" class="pb-3">
-            @RenderBody()
-        </main>
-    </div>
+<body class="@(isAuth ? "app-shell" : "")">
+    @if (isAuth)
+    {
+        <div class="app-layout">
+            <aside class="sidebar" id="sidebar">
+                <a class="side-brand" asp-area="" asp-page="/Index">
+                    <span class="side-logo"><i class="bi bi-wallet2"></i></span>GastoGuru
+                </a>
 
-    <footer class="border-top footer text-muted">
-        <div class="container">
-            &copy; 2026 - GastoGuru - <a asp-area="" asp-page="/Privacy">Privacy</a>
+                <nav class="side-nav">
+                    <a class="side-link @Active("/Index")" asp-area="" asp-page="/Index"><i class="bi bi-house-door-fill"></i>Home</a>
+                    <a class="side-link @Active("/Reports")" asp-area="" asp-page="/Reports"><i class="bi bi-bar-chart-line-fill"></i>Reports</a>
+                    <a class="side-link @Active("/Insights")" asp-area="" asp-page="/Insights"><i class="bi bi-lightbulb-fill"></i>Insights</a>
+                    <a class="side-link @Active("/Ask")" asp-area="" asp-page="/Ask"><i class="bi bi-chat-dots-fill"></i>Ask GastoGuru</a>
+                    <a class="side-link @Active("/Budgets")" asp-area="" asp-page="/Budgets"><i class="bi bi-piggy-bank-fill"></i>Budgets</a>
+                    <a class="side-link @Active("/Plan")" asp-area="" asp-page="/Plan"><i class="bi bi-stars"></i>Smart Budget</a>
+                    <a class="side-link @Active("/Goals")" asp-area="" asp-page="/Goals"><i class="bi bi-flag-fill"></i>Goals</a>
+                    <a class="side-link @Active("/Privacy")" asp-area="" asp-page="/Privacy"><i class="bi bi-shield-check"></i>Privacy</a>
+                </nav>
+
+                <div class="side-spacer"></div>
+                <div class="side-divider"></div>
+
+                <div class="side-bottom">
+                    <a class="side-link @Active("/Profile")" asp-area="" asp-page="/Profile"><i class="bi bi-person-circle"></i>Profile</a>
+                    <form asp-area="Identity" asp-page="/Account/Logout" asp-route-returnUrl="@Url.Page("/Index", new { area = "" })" method="post">
+                        <button type="submit" class="side-link"><i class="bi bi-box-arrow-right"></i>Logout</button>
+                    </form>
+                </div>
+            </aside>
+
+            <div class="app-main">
+                <div class="app-topbar">
+                    <button type="button" class="menu-btn" id="menuBtn" aria-label="Open menu"><i class="bi bi-list"></i></button>
+                    <span class="topbar-space"></span>
+                    <a class="avatar" asp-area="" asp-page="/Profile" title="Profile">@initial</a>
+                </div>
+
+                <main role="main" class="app-content">
+                    @RenderBody()
+                </main>
+
+                <div class="app-footer">&copy; 2026 - GastoGuru</div>
+            </div>
         </div>
-    </footer>
+    }
+    else
+    {
+        <header>
+            <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
+                <div class="container">
+                    <a class="navbar-brand" asp-area="" asp-page="/Index"><i class="bi bi-wallet2 me-2"></i>GastoGuru</a>
+                    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
+                            aria-expanded="false" aria-label="Toggle navigation">
+                        <span class="navbar-toggler-icon"></span>
+                    </button>
+                    <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
+                        <ul class="navbar-nav flex-grow-1">
+                            <li class="nav-item">
+                                <a class="nav-link" asp-area="" asp-page="/Index"><i class="bi bi-house-fill"></i>Home</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" asp-area="" asp-page="/Privacy"><i class="bi bi-shield-check"></i>Privacy</a>
+                            </li>
+                        </ul>
+                        <partial name="_LoginPartial" />
+                    </div>
+                </div>
+            </nav>
+        </header>
+        <div class="container">
+            <main role="main" class="pb-3">
+                @RenderBody()
+            </main>
+        </div>
+
+        <footer class="border-top footer text-muted">
+            <div class="container">
+                &copy; 2026 - GastoGuru - <a asp-area="" asp-page="/Privacy">Privacy</a>
+            </div>
+        </footer>
+    }
 
     <div class="modal fade" id="confirmModal" tabindex="-1" aria-labelledby="confirmModalTitle" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
@@ -84,6 +123,14 @@
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
+    <script>
+        var menuBtn = document.getElementById("menuBtn");
+        if (menuBtn) {
+            menuBtn.addEventListener("click", function () {
+                document.body.classList.toggle("sidebar-open");
+            });
+        }
+    </script>
 
     @await RenderSectionAsync("Scripts", required: false)
 </body>
