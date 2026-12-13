@@ -191,4 +191,13 @@ main > .notice-ok, main > .notice-err, .ob > .notice-err { margin-bottom: 1rem; 
 .goal-history .plus { color: var(--gg-teal); }
 .goal-history .minus { color: #b42318; }
 
+.stat-note { font-size: 0.75rem; color: var(--primary-dark); opacity: 0.85; }
+.stat-card.over .stat-note { color: #b42318; }
+
+/* Total of category limits on the Budgets page */
+.bc-total { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 1rem; background: var(--primary-soft); border-radius: 12px; padding: 0.75rem 1rem; margin-bottom: 1rem; font-size: 0.92rem; }
+.bc-total small { font-weight: 600; color: var(--primary-dark); }
+.bc-total.is-over { background: #fdecea; }
+.bc-total.is-over small { color: #b42318; }
+
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

@@ -1,4 +1,4 @@
-﻿using GastoGuru.Data;
+using GastoGuru.Data;
 using GastoGuru.Services;
 using Microsoft.EntityFrameworkCore;
 
@@ -72,7 +72,12 @@ public class SpendingProjectionService : ISpendingProjectionService
         decimal? spendable = null;
         if (profile is { MonthlyAllowance: > 0 })
         {
-            var s = profile.MonthlyAllowance - profile.SavingsGoal;
+            // Money moved into goals this period is not spending money anymore
+            var goalNet = await _db.GoalEntries
+                .Where(e => e.UserId == userId && e.CreatedAt >= periodStart && e.CreatedAt < nextReset)
+                .SumAsync(e => (decimal?)e.Amount, ct) ?? 0m;
+
+            var s = profile.MonthlyAllowance - profile.SavingsGoal - goalNet;
             if (s > 0) spendable = s;
         }
 

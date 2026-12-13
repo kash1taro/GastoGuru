@@ -129,7 +129,7 @@ public class AskService : IAskService
     private class Ctx
     {
         public bool HasAllowance;
-        public decimal Allowance, Savings, Spent, Spendable, Remaining;
+        public decimal Allowance, Savings, Spent, Spendable, Remaining, GoalSaved;
         public string PeriodWord = "this month";
         public int DaysLeft, DaysElapsed;
         public List<Expense> Expenses = new List<Expense>();
@@ -149,13 +149,17 @@ public class AskService : IAskService
         c.DaysElapsed = Math.Max(1, (today.Date - start.Date).Days + 1);
         c.Expenses = await _db.Expenses.Where(e => e.UserId == userId && e.SpentOn >= start && e.SpentOn < end).ToListAsync(ct);
         c.Spent = c.Expenses.Sum(e => e.Amount);
+        // Money put into goals (minus money taken back) this period is not spending money anymore
+        c.GoalSaved = await _db.GoalEntries
+            .Where(e => e.UserId == userId && e.CreatedAt >= start && e.CreatedAt < end)
+            .SumAsync(e => (decimal?)e.Amount, ct) ?? 0m;
         c.HasAllowance = profile != null && profile.MonthlyAllowance > 0;
         if (c.HasAllowance)
         {
             c.Allowance = profile!.MonthlyAllowance;
             c.Savings = profile.SavingsGoal;
             c.Spendable = c.Allowance - c.Savings;
-            c.Remaining = c.Spendable - c.Spent;
+            c.Remaining = c.Spendable - c.Spent - c.GoalSaved;
         }
         return c;
     }
@@ -171,7 +175,8 @@ public class AskService : IAskService
         {
             return $"You are over your budget {c.PeriodWord} by {M(-c.Remaining)}{saving}. You have spent {M(c.Spent)} of {M(c.Spendable)}.";
         }
-        return $"You have {M(c.Remaining)} left {c.PeriodWord}{saving}. You have spent {M(c.Spent)} of {M(c.Spendable)}, and there are {c.DaysLeft} day(s) left, about {M(c.Remaining / c.DaysLeft)} a day.";
+        string goals = c.GoalSaved > 0 ? $" and put {M(c.GoalSaved)} into your goals" : "";
+        return $"You have {M(c.Remaining)} left {c.PeriodWord}{saving}. You have spent {M(c.Spent)}{goals} out of {M(c.Spendable)}, and there are {c.DaysLeft} day(s) left, about {M(c.Remaining / c.DaysLeft)} a day.";
     }
 
     private static string CanAfford(Ctx c, decimal? amount)

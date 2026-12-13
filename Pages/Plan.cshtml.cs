@@ -51,6 +51,11 @@ public class PlanModel : PageModel
     {
         string userId = GetUserId();
         BudgetPlan plan = await _planner.BuildAsync(userId, ct);
+        if (plan.Shortfall > 0)
+        {
+            ErrorMessage = "Your needs are PHP " + plan.Shortfall.ToString("N0") + " more than your income, so this plan can't be used as limits yet. Lower Food or Transport first.";
+            return RedirectToPage();
+        }
         Dictionary<string, decimal> limits = BudgetPlannerService.ToCategoryLimits(plan);
         if (limits.Count == 0)
         {

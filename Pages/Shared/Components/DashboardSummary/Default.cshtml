@@ -1,4 +1,4 @@
-﻿@model GastoGuru.Models.DashboardData
+@model GastoGuru.Models.DashboardData
 @{
     bool isOver = Model.HasAllowance && Model.RemainingBudget < 0;
     string leftClass = isOver ? "stat-card over" : "stat-card";
@@ -29,6 +29,14 @@
             @if (Model.HasAllowance)
             {
                 <span class="stat-value">PHP @Model.RemainingBudget.ToString("N2")</span>
+                @if (Model.GoalSaved > 0)
+                {
+                    <span class="stat-note">after PHP @Model.GoalSaved.ToString("N0") moved to goals</span>
+                }
+                else if (Model.GoalSaved < 0)
+                {
+                    <span class="stat-note">includes PHP @((-Model.GoalSaved).ToString("N0")) taken back from goals</span>
+                }
             }
             else
             {
