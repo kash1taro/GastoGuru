@@ -1,4 +1,4 @@
-﻿using System.Security.Claims;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 
 public class SpendingProjectionViewComponent : ViewComponent
@@ -18,6 +18,10 @@ public class SpendingProjectionViewComponent : ViewComponent
 
         var result = await _projection.GetAsync(userId);
         if (result == null)
+            return Content(string.Empty);
+
+        // Nothing spent lately and nothing this period: a forecast of PHP 0 says nothing useful
+        if (result.MovingAverage == 0 && result.PeriodSpent == 0)
             return Content(string.Empty);
 
         return View(result);

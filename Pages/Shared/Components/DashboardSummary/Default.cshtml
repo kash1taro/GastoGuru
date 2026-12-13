@@ -1,7 +1,7 @@
-﻿@model GastoGuru.Models.DashboardData
+@model GastoGuru.Models.DashboardData
 @{
     bool isOver = Model.HasAllowance && Model.RemainingBudget < 0;
-    string leftClass = isOver ? "stat-card over" : "stat-card";
+    string leftClass = isOver ? "hm-stat hm-stat-over" : "hm-stat hm-stat-left";
     string greeting = "Hello!";
     if (!string.IsNullOrEmpty(Model.DisplayName))
     {
@@ -9,30 +9,51 @@
     }
 }
 
-<div class="page-head">
-    <div>
-        <p class="greeting">@greeting</p>
-        <h1 class="page-title">My Expenses</h1>
-        <p class="page-sub">Log what you spend and see where your allowance goes.</p>
+<div class="hm-hero">
+    <div class="hm-hero-text">
+        <p class="hm-greeting">@greeting</p>
+        <h1>My Expenses</h1>
+        <p class="hm-sub">Log what you spend and see where your allowance goes.</p>
     </div>
-    <div class="stat-row">
-        <div class="stat-card">
-            <span class="stat-label">@Model.SpentLabel</span>
-            <span class="stat-value">PHP @Model.MonthTotal.ToString("N2")</span>
-        </div>
-        <div class="stat-card">
-            <span class="stat-label">Daily average</span>
-            <span class="stat-value">PHP @Model.DailyAverage.ToString("N2")</span>
+
+    <svg class="hm-jar" viewBox="0 0 200 230" aria-hidden="true" focusable="false">
+        <path d="M100 74 C100 52 96 40 86 30" fill="none" stroke="#2f9e7e" stroke-width="5" stroke-linecap="round" />
+        <ellipse cx="68" cy="30" rx="30" ry="15" transform="rotate(-28 68 30)" fill="#2f9e7e" />
+        <ellipse cx="122" cy="40" rx="32" ry="16" transform="rotate(30 122 40)" fill="#1f8a70" />
+        <rect x="52" y="76" width="96" height="14" rx="7" fill="#bfe3d4" />
+        <path d="M58 90 H142 C150 110 156 130 156 152 V196 C156 208 148 216 136 216 H64 C52 216 44 208 44 196 V152 C44 130 50 110 58 90 Z" fill="#e4f4ee" stroke="#bfe3d4" stroke-width="3" />
+        <ellipse cx="100" cy="196" rx="38" ry="9" fill="#f5a742" />
+        <ellipse cx="100" cy="188" rx="38" ry="9" fill="#f9c15e" />
+        <ellipse cx="100" cy="180" rx="38" ry="9" fill="#f5a742" />
+        <ellipse cx="82" cy="168" rx="26" ry="8" fill="#f9c15e" />
+        <ellipse cx="116" cy="164" rx="24" ry="8" fill="#f5a742" />
+        <path d="M64 112 C62 128 62 140 64 150" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" opacity="0.8" />
+    </svg>
+
+    <div class="hm-stats">
+        <div class="hm-stat">
+            <span class="hm-stat-label">@Model.SpentLabel</span>
+            <span class="hm-stat-value">PHP @Model.MonthTotal.ToString("N2")</span>
+            <span class="hm-stat-hint">Daily average PHP @Model.DailyAverage.ToString("N2")</span>
         </div>
         <div class="@leftClass">
-            <span class="stat-label">Allowance left</span>
+            <span class="hm-stat-label">Allowance Left</span>
             @if (Model.HasAllowance)
             {
                 <span class="stat-value">PHP @Model.RemainingBudget.ToString("N2")</span>
+                @if (Model.GoalSaved > 0)
+                {
+                    <span class="stat-note">after PHP @Model.GoalSaved.ToString("N0") moved to goals</span>
+                }
+                else if (Model.GoalSaved < 0)
+                {
+                    <span class="stat-note">includes PHP @((-Model.GoalSaved).ToString("N0")) taken back from goals</span>
+                }
+                <span class="hm-stat-value">PHP @Model.RemainingBudget.ToString("N2")</span>
             }
             else
             {
-                <a class="stat-link" asp-page="/Profile">Set your allowance</a>
+                <a class="hm-stat-link" asp-page="/Profile">Set your allowance</a>
             }
         </div>
     </div>

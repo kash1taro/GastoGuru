@@ -1,5 +1,4 @@
 @page
-@using GastoGuru.Models
 @using GastoGuru.Services
 @model GastoGuru.Pages.ProfileModel
 @{
@@ -17,7 +16,7 @@
     int pct = 0;
     if (budget > 0)
     {
-        pct = (int)Math.Round((double)(Model.Spent / budget) * 100);
+        pct = (int)Math.Round((double)((Model.Spent + Model.GoalSaved) / budget) * 100);
     }
     if (pct > 100)
     {
@@ -78,7 +77,7 @@
             </div>
             <div class="hero-stat">
                 <i class="bi bi-arrow-repeat"></i>
-                <span class="hs-value">@Model.Frequency</span>
+                <span class="hs-value">@AllowancePeriod.Label(Model.Frequency)</span>
                 <span class="hs-label">Allowance schedule</span>
             </div>
         </div>
@@ -105,62 +104,6 @@
         </section>
     }
 
-    <section id="categories" class="app-card">
-        <div class="sec-head">
-            <span class="sec-icon sec-purple"><i class="bi bi-tags-fill"></i></span>
-            <div>
-                <h2 class="sec-title">Manage categories</h2>
-                <p class="sec-sub">Create your own categories and pick a color for each one.</p>
-            </div>
-        </div>
-
-        <form method="post" asp-page-handler="AddCategory" class="cat-add">
-            <input type="color" name="color" value="#8a63d2" class="color-input" title="Pick a color" />
-            <input type="text" name="name" class="form-control" maxlength="50" placeholder="New category name" required />
-            <button type="submit" class="btn btn-primary"><i class="bi bi-plus-lg"></i> Add</button>
-        </form>
-
-        <ul class="cat-list">
-            @foreach (Category c in Model.Categories)
-            {
-                bool isOthers = CategoryService.IsOthers(c.Name);
-                int used = Model.UsageByName.ContainsKey(c.Name) ? Model.UsageByName[c.Name] : 0;
-
-                if (Model.EditingCategoryId == c.Id)
-                {
-                    <li class="cat-row">
-                        <form method="post" asp-page-handler="UpdateCategory" class="cat-edit">
-                            <input type="hidden" name="id" value="@c.Id" />
-                            <input type="color" name="color" value="@c.Color" class="color-input" />
-                            <input type="text" name="name" value="@c.Name" maxlength="50" class="form-control" readonly="@isOthers" required />
-                            <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-check-lg"></i> Save</button>
-                            <a class="btn btn-soft btn-sm" asp-page="/Profile" asp-fragment="categories">Cancel</a>
-                        </form>
-                    </li>
-                }
-                else
-                {
-                    <li class="cat-row">
-                        <div class="cat-info">
-                            <span><span class="cat-pill" style="--c:@c.Color"><i class="bi bi-tag-fill"></i> @c.Name</span></span>
-                            <span class="cat-used">@used expense(s)@(c.IsDefault ? " - default" : "")</span>
-                        </div>
-                        <div class="cat-actions">
-                            <a class="icon-btn" title="Edit" asp-page="/Profile" asp-route-categoryId="@c.Id" asp-fragment="categories"><i class="bi bi-pencil-fill"></i></a>
-                            @if (!isOthers)
-                            {
-                                <form method="post" asp-page-handler="DeleteCategory" data-confirm="Delete the category @(c.Name)? @(used) expense(s) that use it will be moved to Others. Your expense records are kept.">
-                                    <input type="hidden" name="id" value="@c.Id" />
-                                    <button type="submit" class="icon-btn icon-danger" title="Delete"><i class="bi bi-trash3-fill"></i></button>
-                                </form>
-                            }
-                        </div>
-                    </li>
-                }
-            }
-        </ul>
-    </section>
-
     <section id="allowance" class="app-card">
         <div class="sec-head">
             <span class="sec-icon sec-amber"><i class="bi bi-wallet2"></i></span>
@@ -175,7 +118,7 @@
                 <i class="bi bi-cash-coin"></i>
                 <span class="tile-label">Allowance</span>
                 <span class="tile-value">@(hasAllowance ? "PHP " + Model.Allowance.ToString("N2") : "Not set")</span>
-                <span class="tile-note">@Model.Frequency</span>
+                <span class="tile-note">@AllowancePeriod.Label(Model.Frequency)</span>
             </div>
             <div class="tile tile-orange">
                 <i class="bi bi-bag-fill"></i>
@@ -187,7 +130,7 @@
                 <i class="bi bi-piggy-bank-fill"></i>
                 <span class="tile-label">Remaining</span>
                 <span class="tile-value">PHP @Model.Remaining.ToString("N2")</span>
-                <span class="tile-note">after savings goal</span>
+                <span class="tile-note">after savings and goals</span>
             </div>
             <div class="tile tile-purple">
                 <i class="bi bi-calendar-event-fill"></i>
@@ -213,6 +156,7 @@
                     <select id="frequency" name="frequency" class="form-select">
                         <option value="Daily" selected="@(Model.Frequency == "Daily")">Daily</option>
                         <option value="Weekly" selected="@(Model.Frequency == "Weekly")">Weekly</option>
+                        <option value="SemiMonth" selected="@(Model.Frequency == "SemiMonth")">Twice a month (kinsenas)</option>
                         <option value="Monthly" selected="@(Model.Frequency == "Monthly")">Monthly</option>
                     </select>
                 </div>
@@ -235,8 +179,9 @@
                     </select>
                 </div>
                 <div class="col-12 col-md-6">
-                    <label class="form-label" for="savings">Savings goal per period (PHP, optional)</label>
+                    <label class="form-label" for="savings">General savings each period (PHP, optional)</label>
                     <input id="savings" name="savings" type="number" step="0.01" min="0" max="1000000" class="form-control" value="@Model.SavingsGoal.ToString("0.##", inv)" />
+                    <small class="text-muted">Kept out of your spending money. Separate from Goals, which are specific things you save up to buy.</small>
                 </div>
             </div>
             <button type="submit" class="btn btn-primary mt-3"><i class="bi bi-check-lg"></i> Save allowance</button>

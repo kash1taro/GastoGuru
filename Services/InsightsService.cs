@@ -1,126 +1,122 @@
 ﻿using System.Globalization;
-using System.Text;
 using GastoGuru.Data;
 using GastoGuru.Services;
 using Microsoft.EntityFrameworkCore;
-using OpenAI.Chat;
 
 public interface IInsightsService
 {
     Task<string> GetWeeklyInsightAsync(string userId, CancellationToken ct = default);
 }
 
+// Weekly summary built from the numbers, the SSA forecast and the budget plan.
+// No generative AI: every sentence comes from a rule below, so nothing is made up.
 public class InsightsService : IInsightsService
 {
     private readonly AppDbContext _db;
-    private readonly ChatClient? _chat;
-    private readonly ILogger<InsightsService> _logger;
     private readonly ISpendingProjectionService _projection;
+    private readonly BudgetPlannerService _planner;
 
-    public InsightsService(AppDbContext db, IConfiguration config, ILogger<InsightsService> logger,
-        ISpendingProjectionService projection)
+    public InsightsService(AppDbContext db, ISpendingProjectionService projection, BudgetPlannerService planner)
     {
         _db = db;
-        _logger = logger;
         _projection = projection;
-
-        var apiKey = config["OpenAI:ApiKey"];
-        if (!string.IsNullOrWhiteSpace(apiKey))
-            _chat = new ChatClient("gpt-4o-mini", apiKey);
+        _planner = planner;
     }
 
     public async Task<string> GetWeeklyInsightAsync(string userId, CancellationToken ct = default)
     {
-        var today = DateTime.Today;
-        var weekStart = today.AddDays(-6);
-        var tomorrow = today.AddDays(1);
+        var inv = CultureInfo.InvariantCulture;
+        DateTime today = DateTime.Today;
+        DateTime weekStart = today.AddDays(-6);
+        DateTime prevStart = weekStart.AddDays(-7);
+        DateTime tomorrow = today.AddDays(1);
 
-        var weekExpenses = await _db.Expenses
-            .Where(e => e.UserId == userId && e.SpentOn >= weekStart && e.SpentOn < tomorrow)
+        var twoWeeks = await _db.Expenses
+            .Where(e => e.UserId == userId && e.SpentOn >= prevStart && e.SpentOn < tomorrow)
+            .Select(e => new { e.Category, e.Amount, e.SpentOn })
             .ToListAsync(ct);
 
-        if (weekExpenses.Count == 0)
+        var week = twoWeeks.Where(e => e.SpentOn >= weekStart).ToList();
+        if (week.Count == 0)
+        {
             return "You haven't logged any expenses in the last 7 days. Add some and check back for your insights!";
-
-        var profile = await _db.UserProfiles.FirstOrDefaultAsync(p => p.UserId == userId, ct);
-
-        // The allowance period follows the user's Daily, Weekly or Monthly setting
-        var frequency = AllowancePeriod.Normalize(profile?.AllowanceFrequency);
-        var resetDay = profile?.ResetDay ?? 1;
-        var periodStart = AllowancePeriod.GetStart(frequency, resetDay, today);
-        var periodEnd = AllowancePeriod.GetNextReset(frequency, resetDay, today);
-
-        var periodWord = frequency == "Daily" ? "today"
-                       : frequency == "Weekly" ? "this week"
-                       : "this month";
-
-        var periodSpent = await _db.Expenses
-            .Where(e => e.UserId == userId && e.SpentOn >= periodStart && e.SpentOn < periodEnd)
-            .SumAsync(e => e.Amount, ct);
-
-        // Do the math in C#, not in the AI
-        var weekTotal = weekExpenses.Sum(e => e.Amount);
-        var inv = CultureInfo.InvariantCulture;
-        var sb = new StringBuilder();
-
-        sb.AppendLine($"Last 7 days total spent: PHP {weekTotal.ToString("N2", inv)}");
-        sb.AppendLine($"Daily average: PHP {(weekTotal / 7).ToString("N2", inv)}");
-        sb.AppendLine("Spending by category (last 7 days):");
-        foreach (var g in weekExpenses.GroupBy(e => e.Category).OrderByDescending(g => g.Sum(e => e.Amount)))
-        {
-            var amount = g.Sum(e => e.Amount);
-            var pct = weekTotal == 0 ? 0 : amount / weekTotal * 100;
-            sb.AppendLine($"- {g.Key}: PHP {amount.ToString("N2", inv)} ({pct.ToString("N0", inv)}%)");
         }
 
-        if (profile is { MonthlyAllowance: > 0 })
+        List<string> parts = new List<string>();
+        decimal total = week.Sum(e => e.Amount);
+        decimal prev = twoWeeks.Where(e => e.SpentOn < weekStart).Sum(e => e.Amount);
+
+        string first = $"In the last 7 days you spent PHP {total.ToString("N2", inv)}, about PHP {(total / 7).ToString("N2", inv)} a day.";
+        if (prev > 0)
         {
-            var daysLeft = (periodEnd.Date - today.Date).Days; // including today
-            sb.AppendLine($"{frequency} allowance: PHP {profile.MonthlyAllowance.ToString("N2", inv)}");
-            sb.AppendLine($"Spent {periodWord} so far: PHP {periodSpent.ToString("N2", inv)}");
-            sb.AppendLine($"Remaining to spend {periodWord} (after setting aside the savings goal): PHP {(profile.MonthlyAllowance - profile.SavingsGoal - periodSpent).ToString("N2", inv)}");
-            sb.AppendLine($"Days left in this allowance period (including today): {daysLeft}");
+            decimal change = (total - prev) / prev * 100;
+            first += change >= 0
+                ? $" That is {change.ToString("N0", inv)}% more than the week before."
+                : $" That is {Math.Abs(change).ToString("N0", inv)}% less than the week before. Nice!";
         }
-        if (profile is { SavingsGoal: > 0 })
-            sb.AppendLine($"{frequency} savings goal: PHP {profile.SavingsGoal.ToString("N2", inv)}");
+        parts.Add(first);
+
+        var byCategory = week.GroupBy(e => e.Category)
+            .Select(g => new { Name = g.Key, Total = g.Sum(e => e.Amount) })
+            .OrderByDescending(g => g.Total).ToList();
+        var top = byCategory[0];
+        decimal topShare = top.Total / total * 100;
+        parts.Add($"{top.Name} took the biggest share at {topShare.ToString("N0", inv)}% (PHP {top.Total.ToString("N2", inv)}).");
+
+        // Tips from simple rules
+        List<string> tips = new List<string>();
+        decimal Share(string name) => byCategory.Where(c => c.Name == name).Sum(c => c.Total) / total * 100;
+        decimal Amount(string name) => byCategory.Where(c => c.Name == name).Sum(c => c.Total);
+
+        if (Share("Food") >= 45)
+        {
+            decimal estimate = Math.Round(Amount("Food") / 7 * 2 * 0.5m / 10) * 10;
+            tips.Add($"Food is more than 45% of your spending. Bringing baon twice a week could save about PHP {estimate.ToString("N0", inv)} a week (estimate from this week's data).");
+        }
+        if (Share("Entertainment") >= 20)
+        {
+            tips.Add("Entertainment is over 20% this week. Try setting a limit for it on the Budgets page.");
+        }
+        if (Share("Transport") >= 25)
+        {
+            tips.Add("Transport is high this week. Grouping errands into one trip or taking the jeep instead of a ride-hailing app can help.");
+        }
 
         var forecast = await _projection.GetAsync(userId, ct);
-        if (forecast != null)
+        if (forecast?.Spendable != null)
         {
-            sb.AppendLine($"Forecast: at the recent pace of PHP {forecast.MovingAverage.ToString("N2", inv)} per day (7-day moving average), total spending by {forecast.LastDay.ToString("MMM d", inv)} will be about PHP {forecast.ProjectedTotal.ToString("N2", inv)}.");
-            if (forecast.Spendable.HasValue)
+            decimal diff = forecast.ProjectedTotal - forecast.Spendable.Value;
+            tips.Add(diff > 0
+                ? $"At your current pace you will go over your budget by about PHP {diff.ToString("N0", inv)} by {forecast.LastDay.ToString("MMM d", inv)}."
+                : $"At your current pace you will finish under budget by about PHP {Math.Abs(diff).ToString("N0", inv)}.");
+        }
+
+        BudgetPlan plan = await _planner.BuildAsync(userId, ct);
+        var setAside = plan.Lines.Where(l => l.Kind == "Set aside").OrderByDescending(l => l.Amount).FirstOrDefault();
+        if (setAside != null)
+        {
+            tips.Add($"Coming up: {setAside.Name}. Setting aside PHP {setAside.Amount.ToString("N0", inv)} this month keeps it from surprising you.");
+        }
+
+        var goalLine = plan.Lines.Where(l => l.Kind == "Goal").OrderByDescending(l => l.Amount).FirstOrDefault();
+        if (goalLine?.GoalId != null)
+        {
+            var goal = await _db.Goals.FirstOrDefaultAsync(g => g.Id == goalLine.GoalId, ct);
+            if (goal != null)
             {
-                var diff = forecast.ProjectedTotal - forecast.Spendable.Value;
-                sb.AppendLine($"The forecast is {(diff > 0 ? "over" : "under")} the spendable budget (PHP {forecast.Spendable.Value.ToString("N2", inv)}) by PHP {Math.Abs(diff).ToString("N2", inv)}.");
+                var p = GoalPlanner.Project(goal, goalLine.Amount, today);
+                if (p.CashDate.HasValue)
+                {
+                    tips.Add($"Keep putting PHP {goalLine.Amount.ToString("N0", inv)} a month into {goal.Name} and you can buy it in cash by {p.CashDate.Value.ToString("MMMM yyyy", inv)}.");
+                }
             }
         }
 
-        var summary = sb.ToString();
-
-        // No key on this computer: return the plain numbers
-        if (_chat == null) return summary;
-
-        try
+        if (tips.Count > 0)
         {
-            var messages = new ChatMessage[]
-            {
-                new SystemChatMessage(
-                    "You are GastoGuru, a friendly budgeting coach for Filipino college students. " +
-                    "Write a short weekly spending summary in warm, plain English (light Taglish is okay). " +
-                    "Use ONLY the numbers provided and never invent amounts. " +
-                    "Write 3 to 4 sentences about the spending pattern, then give 2 specific, realistic tips. " +
-                    "If you estimate savings, say it is an estimate based on this week's data. " +
-                    "Use PHP for money."),
-                new UserChatMessage(summary)
-            };
+            parts.Add("Tips:\n• " + string.Join("\n• ", tips.Take(4)));
+        }
 
-            ChatCompletion result = await _chat.CompleteChatAsync(messages, cancellationToken: ct);
-            return result.Content[0].Text;
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "OpenAI insights failed for user {UserId}", userId);
-            return summary; // still show something useful
-        }
+        return string.Join("\n\n", parts);
     }
 }

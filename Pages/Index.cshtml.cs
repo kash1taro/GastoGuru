@@ -22,9 +22,7 @@ public class IndexModel : PageModel
     }
 
     public List<Expense> ExpenseList { get; set; } = new List<Expense>();
-
     public Dictionary<string, string> CategoryColors { get; set; } = new(StringComparer.OrdinalIgnoreCase);
-
     public decimal TotalSpent { get; set; }
 
     [BindProperty]
@@ -43,12 +41,20 @@ public class IndexModel : PageModel
     [Display(Name = "Date")]
     public DateTime SpentOn { get; set; } = DateTime.Today;
 
-    public void OnGet()
+    public IActionResult OnGet()
     {
         if (IsLoggedIn())
         {
+            // First time here? Ask for income, goals and yearly needs first.
+            string userId = GetUserId();
+            bool done = _db.UserProfiles.Any(p => p.UserId == userId && p.OnboardingDone);
+            if (!done)
+            {
+                return RedirectToPage("/Onboarding");
+            }
             LoadExpenses();
         }
+        return Page();
     }
 
     public async Task<IActionResult> OnPostAsync(CancellationToken ct)
@@ -69,7 +75,7 @@ public class IndexModel : PageModel
             return Page();
         }
 
-        // If the user picked one of THEIR categories, keep it. Otherwise let the AI decide.
+        // If the user picked one of THEIR categories, keep it. Otherwise the trained model decides.
         string userId = GetUserId();
         List<string> names = _categories.GetNames(userId);
 
@@ -97,13 +103,7 @@ public class IndexModel : PageModel
         }
 
         string userId = GetUserId();
-
-        var query = from e in _db.Expenses
-                    where e.Id == id && e.UserId == userId
-                    select e;
-
-        Expense? expense = query.FirstOrDefault();
-
+        Expense? expense = _db.Expenses.FirstOrDefault(e => e.Id == id && e.UserId == userId);
         if (expense != null)
         {
             _db.Expenses.Remove(expense);
@@ -126,7 +126,6 @@ public class IndexModel : PageModel
     private void LoadExpenses()
     {
         string userId = GetUserId();
-
         CategoryColors = _categories.GetColorMap(userId);
 
         var query = from e in _db.Expenses

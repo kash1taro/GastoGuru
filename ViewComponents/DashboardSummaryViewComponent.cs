@@ -47,10 +47,17 @@ public class DashboardSummaryViewComponent : ViewComponent
                          select e.Amount;
         List<decimal> amounts = spentQuery.ToList();
 
+        // Money moved into goals this period is not spending money anymore.
+        // Money taken back out of a goal counts the other way, so an emergency withdrawal is not counted twice.
+        data.GoalSaved = _db.GoalEntries
+            .Where(e => e.UserId == userId && e.CreatedAt >= start && e.CreatedAt < next)
+            .Sum(e => (decimal?)e.Amount) ?? 0m;
+
         data.MonthTotal = amounts.Sum();
         data.SpentLabel = AllowancePeriod.SpentLabel(frequency);
         data.ResetText = "Resets " + next.ToString("MMM d");
-        data.RemainingBudget = data.MonthlyAllowance - data.SavingsGoal - data.MonthTotal;
+        data.RemainingBudget = data.MonthlyAllowance - data.SavingsGoal - data.MonthTotal - data.GoalSaved;
+
         // Average spent per day since this allowance period started (including today)
         int daysElapsed = (today.Date - start.Date).Days + 1;
         if (daysElapsed < 1) daysElapsed = 1;

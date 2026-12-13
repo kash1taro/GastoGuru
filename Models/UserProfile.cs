@@ -15,17 +15,24 @@ public class UserProfile
     [MaxLength(60)]
     public string DisplayName { get; set; } = string.Empty;
 
+    // Amount received EACH payout (per day, week, cutoff or month, see AllowanceFrequency)
     [Column(TypeName = "decimal(18,2)")]
     public decimal MonthlyAllowance { get; set; }
 
     [Column(TypeName = "decimal(18,2)")]
     public decimal SavingsGoal { get; set; }
 
-    // Daily, Weekly or Monthly
+    // Daily, Weekly, SemiMonth (twice a month / kinsenas) or Monthly
     [MaxLength(10)]
     public string AllowanceFrequency { get; set; } = "Monthly";
 
     // Monthly: day of the month (1 to 28). Weekly: day of the week (0 = Sunday to 6 = Saturday).
     public int ResetDay { get; set; } = 1;
-}
 
+    // "Allowance" or "Salary"
+    [MaxLength(10)]
+    public string IncomeType { get; set; } = "Allowance";
+
+    // False until the user finishes the first-time setup
+    public bool OnboardingDone { get; set; }
+}

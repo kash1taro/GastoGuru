@@ -1,4 +1,4 @@
-﻿@page
+@page
 @model GastoGuru.Pages.AskModel
 @{
     ViewData["Title"] = "Ask GastoGuru";
@@ -14,7 +14,7 @@
         <span class="sec-icon sec-purple"><i class="bi bi-chat-dots-fill"></i></span>
         <div>
             <h2 class="sec-title">Your question</h2>
-            <p class="sec-sub">Type it, or tap one of the ideas below.</p>
+            <p class="sec-sub">Type it in English, Tagalog or Bisaya, or tap one of the ideas below.</p>
         </div>
     </div>
 
@@ -29,13 +29,16 @@
             <button type="button" class="chip chip-green" data-q="How much allowance do I have left?"><i class="bi bi-wallet2"></i>Allowance left</button>
             <button type="button" class="chip chip-blue" data-q="Can I still afford a PHP 500 meetup this week?"><i class="bi bi-people-fill"></i>Can I afford a meetup?</button>
             <button type="button" class="chip chip-amber" data-q="Where did most of my money go this month?"><i class="bi bi-pie-chart-fill"></i>Top spending</button>
+            <button type="button" class="chip chip-green" data-q="How much can I spend per day?"><i class="bi bi-calendar-day"></i>Daily limit</button>
+            <button type="button" class="chip chip-blue" data-q="How are my goals going?"><i class="bi bi-flag-fill"></i>My goals</button>
+            <button type="button" class="chip chip-amber" data-q="What expenses are coming up?"><i class="bi bi-calendar-event"></i>Coming up</button>
         </div>
 
         <button type="submit" class="btn btn-primary"><i class="bi bi-send-fill"></i>Ask</button>
     </form>
 </div>
 
-@if (!string.IsNullOrEmpty(Model.Answer))
+@if (Model.Result != null)
 {
     <div class="app-card">
         <div class="sec-head">
@@ -44,9 +47,33 @@
                 <h2 class="sec-title">GastoGuru says</h2>
             </div>
         </div>
-        <div class="answer-box answer-teal">@Model.Answer</div>
+        <div class="answer-box answer-teal">@Model.Result.Text</div>
+        <p class="ask-meta">
+            @if (Model.Result.Understood)
+            {
+                <text>Understood as <strong>@Model.Result.IntentLabel</strong> (@Model.Result.Confidence.ToString("P0") sure). The numbers come from your own records.</text>
+            }
+            else if (Model.Result.IntentLabel == "Not about your budget" && Model.Result.Confidence >= 0.4f)
+            {
+                <text>Understood as <strong>@Model.Result.IntentLabel</strong> (@Model.Result.Confidence.ToString("P0") sure), so no answer was made up.</text>
+            }
+            else
+            {
+                <text>Best guess: <strong>@Model.Result.IntentLabel</strong> (@Model.Result.Confidence.ToString("P0") sure), which is too low to answer.</text>
+            }
+        </p>
     </div>
 }
+
+<section class="model-card mt-4">
+    <h2>How Ask GastoGuru works</h2>
+    <p>
+        A text classifier trained with ML.NET on @Model.IntentRows example questions in English, Tagalog and Bisaya works out
+        what you are asking (@Model.IntentAccuracy.ToString("P0") accuracy on phrasings it never saw during training).
+        Then the app reads your own records and calculates the answer, so the numbers are never guessed.
+        No generative AI is used, and nothing you type leaves GastoGuru.
+    </p>
+</section>
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />

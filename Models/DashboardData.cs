@@ -11,4 +11,7 @@ public class DashboardData
     public decimal RemainingBudget { get; set; }
     public decimal DailyAverage { get; set; }
     public bool HasAllowance { get; set; }
+
+    // Money put into goals this period (minus money taken back)
+    public decimal GoalSaved { get; set; }
 }
